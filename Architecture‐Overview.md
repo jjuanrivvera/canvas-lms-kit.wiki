@@ -88,19 +88,58 @@ interface HttpClientInterface
 ### 1. Configuration Layer
 ```
 📁 src/Config.php
+📁 src/Exceptions/ConfigurationException.php
 ```
 
-**Responsibility**: Global configuration management
+**Responsibility**: Context-aware configuration management
+- Multi-tenant configuration support
+- Environment variable auto-detection
+- Configuration validation and debugging
+- Context isolation for testing
 - API credentials storage
 - Base URL configuration
-- HTTP client and logger injection
 - Account ID management
 
+#### Traditional Configuration
 ```php
 Config::setApiKey('your-api-key');
 Config::setBaseUrl('https://canvas.example.com/api/v1');
 Config::setAccountId(1);
 ```
+
+#### Context-Aware Configuration
+```php
+// Configure multiple Canvas instances
+Config::setContext('production');
+Config::setApiKey('prod-api-key');
+Config::setBaseUrl('https://prod.canvas.com');
+Config::setAccountId(1);
+
+Config::setContext('staging');
+Config::setApiKey('staging-api-key');
+Config::setBaseUrl('https://staging.canvas.com');
+Config::setAccountId(2);
+
+// Switch between contexts
+Config::setContext('production');
+$course = Course::find(123); // Uses production config
+```
+
+#### Environment Auto-Detection
+```php
+// Automatically loads from CANVAS_* environment variables
+Config::autoDetect();
+
+// Or for specific context
+Config::autoDetect('production');
+```
+
+#### Configuration Features
+- **Context Isolation**: Each context maintains separate configuration
+- **Backward Compatibility**: Existing code continues to work unchanged
+- **Validation**: Built-in configuration validation with detailed error messages
+- **Debugging**: Safe configuration debugging with sensitive data masking
+- **Environment Integration**: Seamless environment variable integration
 
 ### 2. HTTP Layer
 ```
@@ -315,16 +354,70 @@ tests/
 │       └── HttpClientTest.php
 ├── Integration/
 │   ├── CourseIntegrationTest.php
-│   └── UserIntegrationTest.php
-└── Feature/
-    ├── CourseManagementTest.php
-    └── UserEnrollmentTest.php
+│   ├── UserIntegrationTest.php
+│   └── MultiTenantConfigTest.php
+├── Feature/
+│   ├── CourseManagementTest.php
+│   └── UserEnrollmentTest.php
+└── ConfigTest.php
+```
+
+### Context-Aware Testing
+The testing framework leverages configuration contexts for better test isolation:
+
+```php
+class SomeApiTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        
+        // Use unique context for test isolation
+        Config::setContext('test');
+        Config::setApiKey('test-api-key');
+        Config::setBaseUrl('https://test.canvas.local');
+    }
+    
+    protected function tearDown(): void
+    {
+        // Clean up test context
+        Config::resetContext('test');
+        parent::tearDown();
+    }
+}
+```
+
+### Multi-Tenant Testing
+```php
+public function testMultipleTenantApiCalls(): void
+{
+    // Configure first tenant
+    Config::setContext('university1');
+    Config::setApiKey('uni1-api-key');
+    Config::setBaseUrl('https://university1.instructure.com');
+    
+    // Configure second tenant
+    Config::setContext('university2');
+    Config::setApiKey('uni2-api-key');
+    Config::setBaseUrl('https://university2.instructure.com');
+    
+    // Test context switching
+    Config::setContext('university1');
+    $course1 = Course::find(1); // Uses university1 config
+    
+    Config::setContext('university2');
+    $course2 = Course::find(2); // Uses university2 config
+    
+    // Verify isolation
+    $this->assertNotEquals($course1->baseUrl, $course2->baseUrl);
+}
 ```
 
 ### Mock Strategy
 - **HTTP Client**: Mocked for unit tests
 - **Canvas API**: Real API for integration tests
 - **Logger**: Test doubles for verification
+- **Configuration Contexts**: Isolated test contexts prevent interference
 
 ## Performance Considerations
 

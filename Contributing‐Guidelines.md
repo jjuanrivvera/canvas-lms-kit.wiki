@@ -163,7 +163,7 @@ tests/
 
 ## Writing Tests
 
-### Test Structure
+### Test Structure with Context Isolation
 ```php
 <?php
 
@@ -171,16 +171,41 @@ namespace CanvasLmsKit\Tests\Api\NewResource;
 
 use CanvasLmsKit\Api\NewResource\NewResource;
 use CanvasLmsKit\Http\HttpClientInterface;
+use CanvasLmsKit\Config;
 use PHPUnit\Framework\TestCase;
 
 class NewResourceTest extends TestCase
 {
     private HttpClientInterface $httpClient;
+    private string $originalContext;
     
     protected function setUp(): void
     {
+        parent::setUp();
+        
+        // Save original context
+        $this->originalContext = Config::getContext();
+        
+        // Set up isolated test context
+        $testContext = 'test-' . uniqid();
+        Config::setContext($testContext);
+        Config::setApiKey('test-api-key');
+        Config::setBaseUrl('https://test.canvas.local');
+        Config::setAccountId(999);
+        
+        // Setup mock HTTP client
         $this->httpClient = $this->createMock(HttpClientInterface::class);
-        // Setup mock responses
+    }
+    
+    protected function tearDown(): void
+    {
+        // Clean up test context
+        Config::resetContext(Config::getContext());
+        
+        // Restore original context
+        Config::setContext($this->originalContext);
+        
+        parent::tearDown();
     }
     
     public function testCreate(): void
@@ -200,12 +225,141 @@ class NewResourceTest extends TestCase
 }
 ```
 
+### Multi-Tenant Testing Patterns
+```php
+public function testMultiTenantResourceCreation(): void
+{
+    // Configure first tenant
+    Config::setContext('tenant1');
+    Config::setApiKey('tenant1-key');
+    Config::setBaseUrl('https://tenant1.canvas.com');
+    
+    // Configure second tenant
+    Config::setContext('tenant2');
+    Config::setApiKey('tenant2-key');
+    Config::setBaseUrl('https://tenant2.canvas.com');
+    
+    // Mock responses for each tenant
+    $this->httpClient->expects($this->exactly(2))
+        ->method('post')
+        ->willReturnCallback(function ($url, $data) {
+            // Return different responses based on current context
+            if (Config::getApiKey() === 'tenant1-key') {
+                return ['id' => 100, 'name' => 'Tenant 1 Resource'];
+            } else {
+                return ['id' => 200, 'name' => 'Tenant 2 Resource'];
+            }
+        });
+    
+    // Test resource creation for each tenant
+    Config::setContext('tenant1');
+    $resource1 = NewResource::create(['name' => 'Test Resource']);
+    
+    Config::setContext('tenant2');
+    $resource2 = NewResource::create(['name' => 'Test Resource']);
+    
+    // Verify tenant isolation
+    $this->assertEquals(100, $resource1->getId());
+    $this->assertEquals(200, $resource2->getId());
+}
+```
+
 ### Test Requirements
 - **Unit tests** for all public methods
+- **Context isolation** using unique test contexts to prevent test interference
 - **Mock HTTP client** for API tests using `$this->createMock(HttpClientInterface::class)`
 - **Test edge cases** and error conditions
 - **Verify API request format** matches Canvas LMS API expectations
 - **Test DTOs** separately from API classes
+- **Multi-tenant testing** when applicable
+- **Environment variable cleanup** to avoid test pollution
+
+### Testing Best Practices
+
+#### Context Management
+Always use unique contexts for test isolation:
+
+```php
+protected function setUp(): void
+{
+    parent::setUp();
+    
+    // Use unique context name to avoid conflicts
+    $contextName = 'test-' . uniqid();
+    Config::setContext($contextName);
+    
+    // Set minimal required configuration
+    Config::setApiKey('test-key');
+    Config::setBaseUrl('https://test.canvas.local');
+}
+
+protected function tearDown(): void
+{
+    // Always clean up test contexts
+    Config::resetContext(Config::getContext());
+    parent::tearDown();
+}
+```
+
+#### Environment Variable Testing
+When testing environment-based configuration:
+
+```php
+public function testEnvironmentConfiguration(): void
+{
+    // Clean environment before test
+    $originalEnv = $_ENV;
+    unset($_ENV['CANVAS_API_KEY'], $_ENV['CANVAS_BASE_URL'], $_ENV['CANVAS_ACCOUNT_ID']);
+    
+    // Set test environment variables
+    $_ENV['CANVAS_API_KEY'] = 'test-env-key';
+    $_ENV['CANVAS_BASE_URL'] = 'https://test-env.canvas.local';
+    $_ENV['CANVAS_ACCOUNT_ID'] = '123';
+    
+    // Test auto-detection
+    Config::autoDetect('test-env');
+    
+    $this->assertEquals('test-env-key', Config::getApiKey('test-env'));
+    $this->assertEquals('https://test-env.canvas.local/', Config::getBaseUrl('test-env'));
+    
+    // Restore original environment
+    $_ENV = $originalEnv;
+    
+    // Clean up test context
+    Config::resetContext('test-env');
+}
+```
+
+#### Integration Testing with Contexts
+For testing that requires multiple Canvas instances:
+
+```php
+class MultiTenantIntegrationTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        
+        // Set up multiple test contexts
+        foreach (['university1', 'university2'] as $context) {
+            Config::setContext($context);
+            Config::setApiKey($context . '-test-key');
+            Config::setBaseUrl('https://' . $context . '.test.local');
+            Config::setAccountId(100 + array_search($context, ['university1', 'university2']));
+        }
+    }
+    
+    protected function tearDown(): void
+    {
+        // Clean up all test contexts
+        foreach (['university1', 'university2'] as $context) {
+            Config::resetContext($context);
+        }
+        
+        parent::tearDown();
+    }
+}
+```
 
 ## Commit Guidelines
 

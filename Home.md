@@ -9,6 +9,13 @@
 - PHPStan (Level 6)
 - PSR-12 Coding Standards
 
+## Key Features
+- **Context-Aware Configuration** - Support for multiple Canvas instances with isolated contexts
+- **Environment Auto-Detection** - Automatic configuration from CANVAS_* environment variables
+- **Active Record Pattern** - Intuitive object-oriented API for Canvas resources
+- **Multi-Tenant Support** - Seamless switching between different Canvas environments
+- **Comprehensive Testing** - Full test coverage with PHPUnit and context isolation
+
 ## Quick Start
 
 ### Installation
@@ -17,6 +24,8 @@ composer require jjuanrivvera/canvas-lms-kit
 ```
 
 ### Configuration
+
+#### Basic Configuration
 ```php
 <?php
 use CanvasLmsKit\Config;
@@ -24,6 +33,32 @@ use CanvasLmsKit\Config;
 Config::setApiKey('your-canvas-api-key');
 Config::setBaseUrl('https://your-canvas-instance.com/api/v1');
 Config::setAccountId(1); // Your Canvas account ID
+```
+
+#### Environment-Based Configuration
+```php
+// Set environment variables:
+// CANVAS_API_KEY=your-api-key
+// CANVAS_BASE_URL=https://canvas.instructure.com
+// CANVAS_ACCOUNT_ID=1
+
+Config::autoDetect(); // Automatically loads from environment
+```
+
+#### Multi-Tenant Configuration
+```php
+// Configure multiple Canvas instances
+Config::setContext('production');
+Config::setApiKey('prod-api-key');
+Config::setBaseUrl('https://prod.instructure.com');
+
+Config::setContext('staging');
+Config::setApiKey('staging-api-key');  
+Config::setBaseUrl('https://staging.instructure.com');
+
+// Switch between contexts
+Config::setContext('production');
+$course = Course::find(123); // Uses production config
 ```
 
 ### Basic Usage
