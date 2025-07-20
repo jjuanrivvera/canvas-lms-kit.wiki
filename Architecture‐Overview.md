@@ -1,0 +1,407 @@
+# Architecture Overview
+
+This document outlines the architectural decisions, design patterns, and structural organization of the Canvas LMS PHP Package.
+
+## Design Philosophy
+
+The Canvas LMS PHP Package is built with these core principles:
+
+- **Simplicity**: Intuitive API that mirrors Canvas LMS concepts
+- **Type Safety**: Leveraging PHP 8.1+ features for robust code
+- **Testability**: Interface-based design enabling easy unit testing
+- **Maintainability**: Clear separation of concerns and consistent patterns
+- **Extensibility**: Base classes and interfaces for easy feature additions
+
+## Core Design Patterns
+
+### 1. Active Record Pattern
+
+Each Canvas resource is represented as an Active Record class that combines data and behavior:
+
+```php
+// Static methods for class-level operations
+Course::create($data)     // Create new resource
+Course::find($id)         // Find by ID
+Course::fetchAll($params) // Get multiple resources
+Course::update($id, $data) // Update by ID
+Course::delete($id)       // Delete by ID
+
+// Instance methods for object-level operations
+$course->save()           // Save current state
+$course->delete()         // Delete this instance
+$course->getName()        // Property getters
+$course->setName($name)   // Property setters
+```
+
+**Benefits:**
+- Intuitive API matching common PHP patterns
+- Encapsulates both data and behavior
+- Reduces boilerplate code for developers
+
+### 2. Data Transfer Objects (DTOs)
+
+Separate DTOs handle API request formatting and validation:
+
+```php
+class CreateCourseDTO extends AbstractBaseDto
+{
+    public function toArray(): array
+    {
+        return [
+            'course[name]' => $this->name,
+            'course[course_code]' => $this->courseCode,
+            'course[is_public]' => $this->isPublic,
+            // Transform data to Canvas API format
+        ];
+    }
+}
+```
+
+**Benefits:**
+- Type-safe data handling
+- Canvas API format abstraction
+- Input validation and transformation
+- Reusable across different API endpoints
+
+### 3. Dependency Injection
+
+HTTP client and logger dependencies are injected for flexibility:
+
+```php
+interface HttpClientInterface
+{
+    public function get(string $url, array $options = []): array;
+    public function post(string $url, array $data = [], array $options = []): array;
+    public function put(string $url, array $data = [], array $options = []): array;
+    public function delete(string $url, array $options = []): array;
+}
+```
+
+**Benefits:**
+- Easy unit testing with mocks
+- Flexibility to swap HTTP implementations
+- PSR-3 logger support for debugging
+- Separation of concerns
+
+## Architectural Layers
+
+### 1. Configuration Layer
+```
+📁 src/Config.php
+```
+
+**Responsibility**: Global configuration management
+- API credentials storage
+- Base URL configuration
+- HTTP client and logger injection
+- Account ID management
+
+```php
+Config::setApiKey('your-api-key');
+Config::setBaseUrl('https://canvas.example.com/api/v1');
+Config::setAccountId(1);
+```
+
+### 2. HTTP Layer
+```
+📁 src/Http/
+├── HttpClient.php
+├── HttpClientInterface.php
+└── Exceptions/
+    ├── HttpException.php
+    └── CanvasApiException.php
+```
+
+**Responsibility**: HTTP communication with Canvas API
+- Bearer token authentication
+- Request/response handling
+- Error response processing
+- PSR-3 logging integration
+
+### 3. API Layer
+```
+📁 src/Api/
+├── AbstractBaseApi.php
+├── Courses/Course.php
+├── Users/User.php
+├── Modules/Module.php
+├── Assignments/Assignment.php
+└── Tabs/Tab.php
+```
+
+**Responsibility**: Canvas resource management
+- Active Record implementation
+- CRUD operations
+- Business logic
+- API endpoint mapping
+
+### 4. DTO Layer
+```
+📁 src/Dto/
+├── AbstractBaseDto.php
+├── Courses/
+│   ├── CreateCourseDTO.php
+│   └── UpdateCourseDTO.php
+├── Users/
+│   ├── CreateUserDTO.php
+│   └── UpdateUserDTO.php
+└── [Other Resources]/
+```
+
+**Responsibility**: Data transformation
+- Input validation
+- Canvas API format conversion
+- Type safety enforcement
+- Reusable data structures
+
+### 5. Exception Layer
+```
+📁 src/Exceptions/
+├── CanvasApiException.php
+├── ValidationException.php
+├── ConfigurationException.php
+└── HttpException.php
+```
+
+**Responsibility**: Error handling
+- API error responses
+- Validation failures
+- Configuration issues
+- HTTP communication errors
+
+## Class Hierarchy
+
+### Base Classes
+
+#### AbstractBaseApi
+All API classes extend this base class:
+
+```php
+abstract class AbstractBaseApi
+{
+    protected HttpClientInterface $httpClient;
+    protected LoggerInterface $logger;
+    
+    // Common CRUD operations
+    public static function create(array $data): ?static
+    public static function find(int $id): ?static
+    public static function fetchAll(array $params = []): array
+    public static function update(int $id, array $data): ?static
+    public static function delete(int $id): bool
+    
+    // Instance operations
+    public function save(): bool
+    public function delete(): bool
+    
+    // Protected helpers
+    protected function getEndpoint(): string
+    protected function transformResponse(array $data): void
+    protected function validateData(array $data): void
+}
+```
+
+#### AbstractBaseDto
+All DTOs extend this base class:
+
+```php
+abstract class AbstractBaseDto
+{
+    protected array $data = [];
+    
+    public function __construct(array $data = [])
+    {
+        $this->data = $data;
+        $this->validate();
+    }
+    
+    abstract public function toArray(): array;
+    
+    protected function validate(): void
+    {
+        // Common validation logic
+    }
+    
+    // Magic methods for property access
+    public function __get(string $property)
+    public function __set(string $property, $value): void
+    public function __isset(string $property): bool
+}
+```
+
+## Data Flow
+
+### 1. Create Operation Flow
+```
+User Code → CreateDTO → API Class → HTTP Client → Canvas API
+    ↓
+Response ← API Class ← HTTP Client ← Canvas API
+```
+
+Example:
+```php
+// 1. User creates DTO
+$dto = new CreateCourseDTO(['name' => 'PHP 101']);
+
+// 2. DTO transforms data
+$apiData = $dto->toArray(); // ['course[name]' => 'PHP 101']
+
+// 3. API class sends request
+$course = Course::create($apiData);
+
+// 4. Response transformed to object
+return $course; // Course instance with Canvas data
+```
+
+### 2. Read Operation Flow
+```
+User Code → API Class → HTTP Client → Canvas API
+    ↓
+Course Object ← API Class ← HTTP Client ← Canvas API
+```
+
+### 3. Update Operation Flow
+```
+User Code → Course Object → UpdateDTO → HTTP Client → Canvas API
+    ↓
+Updated Object ← API Class ← HTTP Client ← Canvas API
+```
+
+## Error Handling Strategy
+
+### Exception Hierarchy
+```
+Exception
+├── CanvasApiException
+│   ├── ValidationException
+│   ├── AuthenticationException
+│   ├── PermissionException
+│   └── ResourceNotFoundException
+├── ConfigurationException
+└── HttpException
+    ├── NetworkException
+    └── TimeoutException
+```
+
+### Error Flow
+```php
+try {
+    $course = Course::create($invalidData);
+} catch (ValidationException $e) {
+    // Handle validation errors
+    $errors = $e->getFieldErrors();
+} catch (CanvasApiException $e) {
+    // Handle Canvas API errors
+    $statusCode = $e->getStatusCode();
+    $message = $e->getMessage();
+} catch (Exception $e) {
+    // Handle unexpected errors
+    $this->logger->error('Unexpected error', ['exception' => $e]);
+}
+```
+
+## Testing Architecture
+
+### Test Structure
+```
+tests/
+├── Unit/
+│   ├── Api/
+│   │   ├── CourseTest.php
+│   │   └── UserTest.php
+│   ├── Dto/
+│   │   ├── CreateCourseDTOTest.php
+│   │   └── UpdateCourseDTOTest.php
+│   └── Http/
+│       └── HttpClientTest.php
+├── Integration/
+│   ├── CourseIntegrationTest.php
+│   └── UserIntegrationTest.php
+└── Feature/
+    ├── CourseManagementTest.php
+    └── UserEnrollmentTest.php
+```
+
+### Mock Strategy
+- **HTTP Client**: Mocked for unit tests
+- **Canvas API**: Real API for integration tests
+- **Logger**: Test doubles for verification
+
+## Performance Considerations
+
+### Lazy Loading
+```php
+class Course extends AbstractBaseApi
+{
+    private ?array $modules = null;
+    
+    public function getModules(): array
+    {
+        if ($this->modules === null) {
+            $this->modules = Module::fetchAll(['course_id' => $this->id]);
+        }
+        return $this->modules;
+    }
+}
+```
+
+### Caching Strategy
+- **HTTP Response Caching**: Optional HTTP client caching layer
+- **Object Caching**: In-memory object caching for repeated access
+- **Configuration Caching**: Static configuration caching
+
+### Memory Management
+- **Selective Loading**: Only load required data
+- **Batch Operations**: Support for bulk operations
+- **Resource Cleanup**: Proper object destruction
+
+## Security Architecture
+
+### Authentication
+- **Bearer Token**: Canvas API token management
+- **Token Storage**: Secure configuration handling
+- **Token Validation**: Automatic token validation
+
+### Input Validation
+- **DTO Validation**: Type-safe input validation
+- **Sanitization**: Input sanitization in DTOs
+- **Parameter Validation**: API parameter validation
+
+### Secure Defaults
+- **HTTPS Only**: Force HTTPS for API communications
+- **Timeout Limits**: Reasonable request timeouts
+- **Error Masking**: Safe error message exposure
+
+## Extension Points
+
+### Adding New Resources
+1. **Create API Class**: Extend `AbstractBaseApi`
+2. **Create DTOs**: Extend `AbstractBaseDto` for create/update operations
+3. **Add Tests**: Comprehensive test coverage
+4. **Update Documentation**: Wiki and PHPDoc updates
+
+### Custom HTTP Clients
+Implement `HttpClientInterface` for custom HTTP handling:
+
+```php
+class CustomHttpClient implements HttpClientInterface
+{
+    public function get(string $url, array $options = []): array
+    {
+        // Custom HTTP implementation
+    }
+    
+    // ... other methods
+}
+
+Config::setHttpClient(new CustomHttpClient());
+```
+
+### Custom Loggers
+Any PSR-3 compatible logger can be used:
+
+```php
+$logger = new CustomLogger();
+Config::setLogger($logger);
+```
+
+This architecture provides a solid foundation for Canvas LMS API integration while maintaining flexibility for future enhancements and customizations.
