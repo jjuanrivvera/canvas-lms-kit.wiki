@@ -1,43 +1,71 @@
 # Canvas LMS PHP Package
 
-## Technologies:
+**Purpose:** Give PHP developers a smooth way to interact with Canvas LMS API
 
-- PHP 8 (PHP Stan, PHPUnit)
+## Technologies
+- PHP 8.1+
 - Docker
+- PHPUnit
+- PHPStan (Level 6)
+- PSR-12 Coding Standards
 
-## Purpose
+## Quick Start
 
-Give PHP developers a smooth way to interact with Canvas LMS API: https://canvas.instructure.com/doc/api/
+### Installation
+```bash
+composer require jjuanrivvera/canvas-lms-kit
+```
 
-So, for each resource (or entity) available we could have a PHP class that handles the features like retrieving, updating and deleting.
+### Configuration
+```php
+<?php
+use CanvasLmsKit\Config;
 
-## Project Board:
+Config::setApiKey('your-canvas-api-key');
+Config::setBaseUrl('https://your-canvas-instance.com/api/v1');
+Config::setAccountId(1); // Your Canvas account ID
+```
 
-[Canvas LMS Kit • jjuanrivvera](https://github.com/orgs/jjuanrivvera/projects/3/views/1)
+### Basic Usage
+```php
+use CanvasLmsKit\Api\Courses\Course;
 
-## Project Repo:
+// Create a course
+$course = Course::create([
+    'name' => 'Introduction to PHP',
+    'course_code' => 'PHP101'
+]);
 
-https://github.com/jjuanrivvera/canvas-lms-kit
+// Find a course
+$course = Course::find(123);
 
-## Project Documentation:
+// Update a course
+$course->name = 'Advanced PHP';
+$course->save();
+```
 
-[Documentation](https://jjuanrivvera.github.io/canvas-lms-kit/)
+## Minimum Viable Product (MVP) Resources
 
-## MVP:
+The package provides PHP classes for managing these Canvas LMS resources:
 
-The idea is to do the first release supporting the following resources/entities: 
+1. **Modules** - Course content organization
+2. **Users** - User management and enrollment
+3. **Courses** - Course creation and management
+4. **Assignments** - Assignment handling and grading
+5. **Admins** - Administrative user management
+6. **Tabs** - Course navigation tabs
+7. **Quizzes** - Quiz creation and management
+8. **Pages** - Course content pages
+9. **Roles** - User role management
+10. **Submissions** - Assignment submission handling
 
-- Modules
-- User
-- Course
-- Assignments
-- Admins
-- Tabs
-- Quizzes
-- Pages
-- Roles
-- Submissions
+## Key Links
+- **Repository:** https://github.com/jjuanrivvera/canvas-lms-kit
+- **Documentation:** https://jjuanrivvera.github.io/canvas-lms-kit/
+- **Project Board:** [GitHub Projects](https://github.com/jjuanrivvera/canvas-lms-kit/projects)
 
-## Code Style
-
-The code style chose for this project is the PSR-12, but it also implements PHP Stan at level 6
+## Navigation
+- [Implementation Examples](Implementation-Examples)
+- [MVP Progress Tracking](MVP-Progress-Tracking)
+- [Contributing Guidelines](Contributing-Guidelines)
+- [Architecture Overview](Architecture-Overview)
