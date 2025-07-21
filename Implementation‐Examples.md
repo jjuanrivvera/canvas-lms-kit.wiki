@@ -760,6 +760,379 @@ $results = $manager->createItemsAcrossModules($contexts, [
 ]);
 ```
 
+## Enrollment Relationships Usage Examples
+
+The Enrollment API provides explicit relationship methods to access related Course and User objects, avoiding conflicts with Canvas API data structure. This enables clean, intuitive access to related entities.
+
+### Basic Enrollment Relationships
+
+#### Setting Up Enrollment Context
+```php
+use CanvasLMS\Api\Courses\Course;
+use CanvasLMS\Api\Enrollments\Enrollment;
+use CanvasLMS\Api\Users\User;
+
+// Set course context (required for enrollment operations)
+$course = Course::find(123);
+Enrollment::setCourse($course);
+```
+
+#### Accessing Related Objects
+```php
+// Find an enrollment and access related objects
+$enrollment = Enrollment::find(456);
+
+// Access related user using explicit method
+$user = $enrollment->user(); // Returns User object or null
+echo $user->getName();
+echo $user->getEmail();
+
+// Access related course using explicit method  
+$course = $enrollment->course(); // Returns Course object or null
+echo $course->getName();
+echo $course->getCourseCode();
+```
+
+#### Working with Collections
+```php
+// Get enrollments from course perspective
+$course = Course::find(123);
+$enrollments = $course->enrollments(); // Method alias
+
+foreach ($enrollments as $enrollment) {
+    $user = $enrollment->user();
+    echo sprintf(
+        "%s (%s): %s - %s\n",
+        $user->getName(),
+        $enrollment->getTypeName(),
+        $enrollment->getStateName(),
+        $enrollment->getCurrentGrade() ?? 'No grade'
+    );
+}
+
+// Get enrollments from user perspective
+$user = User::find(456);
+$userEnrollments = $user->enrollments();
+
+foreach ($userEnrollments as $enrollment) {
+    $course = $enrollment->course();
+    echo sprintf(
+        "Enrolled in %s as %s\n",
+        $course->getName(),
+        $enrollment->getTypeName()
+    );
+}
+```
+
+### Advanced Enrollment Relationship Features
+
+#### Filtering and Type Checking
+```php
+// Get all enrollments and filter by type
+$allEnrollments = Enrollment::fetchAll();
+
+// Filter students only
+$students = array_filter($allEnrollments, fn($e) => $e->isStudent());
+
+// Filter by enrollment state
+$activeEnrollments = array_filter($allEnrollments, fn($e) => $e->isActive());
+
+// Get teaching staff (teachers and TAs)
+$teachingStaff = array_filter($allEnrollments, function($enrollment) {
+    return $enrollment->isTeacher() || $enrollment->isTa();
+});
+
+foreach ($teachingStaff as $staff) {
+    $user = $staff->user();
+    echo sprintf(
+        "%s - %s (%s)\n",
+        $user->getName(),
+        $staff->getTypeName(),
+        $staff->getRole()
+    );
+}
+```
+
+#### Working with Embedded User Data
+```php
+// When Canvas API includes user data, use it efficiently
+$enrollments = Enrollment::fetchAll(['include' => ['user']]);
+
+foreach ($enrollments as $enrollment) {
+    // This uses embedded data from API response (no additional API call)
+    $user = $enrollment->user();
+    
+    echo sprintf(
+        "Student: %s, Score: %s%%\n",
+        $user->getName(),
+        $enrollment->getCurrentScore()
+    );
+}
+```
+
+#### Error Handling for Relationships
+```php
+use CanvasLMS\Exceptions\CanvasApiException;
+
+try {
+    $enrollment = Enrollment::find(456);
+    
+    // Safely access relationships with error handling
+    $user = $enrollment->user();
+    if ($user) {
+        echo "User: " . $user->getName();
+    } else {
+        echo "No user associated with enrollment";
+    }
+    
+    $course = $enrollment->course();
+    if ($course) {
+        echo "Course: " . $course->getName();
+    }
+    
+} catch (CanvasApiException $e) {
+    // Handle specific relationship loading errors
+    $context = $e->getErrors();
+    if (isset($context['enrollment_id'])) {
+        echo "Failed to load relationship for enrollment: " . $context['enrollment_id'];
+        echo "Original error: " . $context['original_error'];
+    }
+}
+```
+
+### Enrollment Management with Relationships
+
+#### Creating Enrollments with Validation
+```php
+use CanvasLMS\Dto\Enrollments\CreateEnrollmentDTO;
+
+// Create enrollment and immediately access relationships
+$enrollmentData = new CreateEnrollmentDTO([
+    'userId' => 789,
+    'type' => Enrollment::TYPE_STUDENT,
+    'enrollmentState' => Enrollment::STATE_ACTIVE,
+    'courseSectionId' => 101,
+    'notify' => true
+]);
+
+$newEnrollment = Enrollment::create($enrollmentData);
+
+// Access related objects
+$enrolledUser = $newEnrollment->user();
+$enrolledCourse = $newEnrollment->course();
+
+echo sprintf(
+    "Successfully enrolled %s in %s as %s\n",
+    $enrolledUser->getName(),
+    $enrolledCourse->getName(),
+    $newEnrollment->getTypeName()
+);
+```
+
+#### Bulk Operations with Relationships
+```php
+// Bulk enrollment operations
+class EnrollmentManager
+{
+    public function enrollStudentsInCourse(int $courseId, array $userIds): array
+    {
+        $course = Course::find($courseId);
+        Enrollment::setCourse($course);
+        
+        $results = [];
+        
+        foreach ($userIds as $userId) {
+            try {
+                $enrollment = Enrollment::create([
+                    'user_id' => $userId,
+                    'type' => Enrollment::TYPE_STUDENT,
+                    'enrollment_state' => Enrollment::STATE_ACTIVE
+                ]);
+                
+                $user = $enrollment->user();
+                $results[] = [
+                    'success' => true,
+                    'user_name' => $user->getName(),
+                    'enrollment_id' => $enrollment->getId()
+                ];
+                
+            } catch (\Exception $e) {
+                $results[] = [
+                    'success' => false,
+                    'user_id' => $userId,
+                    'error' => $e->getMessage()
+                ];
+            }
+        }
+        
+        return $results;
+    }
+    
+    public function getEnrollmentSummary(int $courseId): array
+    {
+        $course = Course::find($courseId);
+        Enrollment::setCourse($course);
+        
+        $enrollments = Enrollment::fetchAll(['include' => ['user']]);
+        
+        $summary = [
+            'total' => count($enrollments),
+            'by_type' => [],
+            'by_state' => [],
+            'students' => []
+        ];
+        
+        foreach ($enrollments as $enrollment) {
+            // Count by type
+            $type = $enrollment->getType();
+            $summary['by_type'][$type] = ($summary['by_type'][$type] ?? 0) + 1;
+            
+            // Count by state
+            $state = $enrollment->getEnrollmentState();
+            $summary['by_state'][$state] = ($summary['by_state'][$state] ?? 0) + 1;
+            
+            // Collect student details
+            if ($enrollment->isStudent()) {
+                $user = $enrollment->user();
+                $summary['students'][] = [
+                    'name' => $user->getName(),
+                    'email' => $user->getEmail(),
+                    'current_grade' => $enrollment->getCurrentGrade(),
+                    'current_score' => $enrollment->getCurrentScore()
+                ];
+            }
+        }
+        
+        return $summary;
+    }
+}
+
+// Usage
+$manager = new EnrollmentManager();
+
+// Enroll multiple students
+$enrollmentResults = $manager->enrollStudentsInCourse(123, [456, 789, 101]);
+foreach ($enrollmentResults as $result) {
+    if ($result['success']) {
+        echo "✓ Enrolled: " . $result['user_name'];
+    } else {
+        echo "✗ Failed to enroll user {$result['user_id']}: {$result['error']}";
+    }
+}
+
+// Get course enrollment summary
+$summary = $manager->getEnrollmentSummary(123);
+echo "Total enrollments: " . $summary['total'];
+echo "Students: " . ($summary['by_type'][Enrollment::TYPE_STUDENT] ?? 0);
+echo "Teachers: " . ($summary['by_type'][Enrollment::TYPE_TEACHER] ?? 0);
+```
+
+#### Grade Book Integration
+```php
+// Working with enrollment grades and relationships
+function generateGradeReport(int $courseId): array
+{
+    $course = Course::find($courseId);
+    Enrollment::setCourse($course);
+    
+    // Get active student enrollments
+    $studentEnrollments = Enrollment::fetchAll([
+        'type[]' => ['StudentEnrollment'],
+        'state[]' => ['active'],
+        'include' => ['user']
+    ]);
+    
+    $gradeReport = [];
+    
+    foreach ($studentEnrollments as $enrollment) {
+        $user = $enrollment->user();
+        
+        $gradeReport[] = [
+            'student_id' => $user->getId(),
+            'student_name' => $user->getName(),
+            'student_email' => $user->getEmail(),
+            'current_score' => $enrollment->getCurrentScore(),
+            'current_grade' => $enrollment->getCurrentGrade(),
+            'final_score' => $enrollment->getFinalScore(),
+            'final_grade' => $enrollment->getFinalGrade(),
+            'last_activity' => $enrollment->getLastActivityAt()?->format('Y-m-d H:i:s'),
+            'total_activity_time' => $enrollment->getTotalActivityTime()
+        ];
+    }
+    
+    // Sort by score (highest first)
+    usort($gradeReport, function($a, $b) {
+        return ($b['current_score'] ?? 0) <=> ($a['current_score'] ?? 0);
+    });
+    
+    return $gradeReport;
+}
+
+// Generate and display grade report
+$report = generateGradeReport(123);
+foreach ($report as $student) {
+    echo sprintf(
+        "%s (%s): %s%% (%s)\n",
+        $student['student_name'],
+        $student['student_email'],
+        $student['current_score'] ?? 'No score',
+        $student['current_grade'] ?? 'No grade'
+    );
+}
+```
+
+#### Section-Based Enrollment Management
+```php
+// Managing enrollments by course section
+function manageEnrollmentsBySection(int $courseId): array
+{
+    $course = Course::find($courseId);
+    Enrollment::setCourse($course);
+    
+    // Get all enrollments with section information
+    $enrollments = Enrollment::fetchAll(['include' => ['user']]);
+    
+    $sectionData = [];
+    
+    foreach ($enrollments as $enrollment) {
+        $sectionId = $enrollment->getSectionId();
+        
+        if (!isset($sectionData[$sectionId])) {
+            $sectionData[$sectionId] = [
+                'section_id' => $sectionId,
+                'enrollments' => [],
+                'student_count' => 0,
+                'teacher_count' => 0
+            ];
+        }
+        
+        $user = $enrollment->user();
+        $sectionData[$sectionId]['enrollments'][] = [
+            'user' => $user,
+            'enrollment' => $enrollment,
+            'type' => $enrollment->getTypeName(),
+            'state' => $enrollment->getStateName()
+        ];
+        
+        // Count by type
+        if ($enrollment->isStudent()) {
+            $sectionData[$sectionId]['student_count']++;
+        } elseif ($enrollment->isTeacher()) {
+            $sectionData[$sectionId]['teacher_count']++;
+        }
+    }
+    
+    return $sectionData;
+}
+
+// Usage
+$sectionData = manageEnrollmentsBySection(123);
+foreach ($sectionData as $section) {
+    echo "Section {$section['section_id']}: ";
+    echo "{$section['student_count']} students, {$section['teacher_count']} teachers\n";
+}
+```
+
 ## QuizSubmission Usage Examples
 
 QuizSubmission API manages quiz attempts and submissions in Canvas. It requires both Course and Quiz context for operation.

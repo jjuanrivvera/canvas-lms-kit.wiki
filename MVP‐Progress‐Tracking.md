@@ -1,10 +1,10 @@
 # MVP Progress Tracking
 
-This page tracks the implementation status of the 10 core Canvas LMS resources that form our Minimum Viable Product.
+This page tracks the implementation status of the core Canvas LMS resources that form our Minimum Viable Product.
 
-## 10 Core Resources Implementation Status
+## Core Resources Implementation Status
 
-### ✅ Completed Resources (8/10)
+### ✅ Completed Resources (9/11)
 
 - [x] **Courses** 
   - ✅ Full CRUD operations (Create, Read, Update, Delete)
@@ -13,6 +13,7 @@ This page tracks the implementation status of the 10 core Canvas LMS resources t
   - ✅ Comprehensive test coverage
   - ✅ PSR-12 compliant
   - ✅ PHPStan level 6 validated
+  - ✅ **Enrollment relationships** - `$course->enrollments()` method alias
   - 📁 Location: `src/Api/Courses/Course.php`
 
 - [x] **Modules**
@@ -31,6 +32,7 @@ This page tracks the implementation status of the 10 core Canvas LMS resources t
   - ✅ Active Record pattern implementation
   - ✅ Data Transfer Objects
   - ✅ Authentication handling
+  - ✅ **Enrollment relationships** - `$user->enrollments()` method alias
   - 📁 Location: `src/Api/Users/User.php`
 
 - [x] **Assignments**
@@ -82,7 +84,19 @@ This page tracks the implementation status of the 10 core Canvas LMS resources t
   - ✅ Integration with Quiz API
   - 📁 Location: `src/Api/Quizzes/QuizSubmission.php`
 
-### 📋 Planned Resources (2/10)
+- [x] **Enrollments (Relationships)**
+  - ✅ Full CRUD operations for enrollment management
+  - ✅ **Explicit relationship methods** - `$enrollment->user()` and `$enrollment->course()`
+  - ✅ **Method aliases** - `$user->enrollments()` and `$course->enrollments()`
+  - ✅ **Enhanced error context** - Structured exception messages with relationship context
+  - ✅ **DateTime consistency** - Unified DateTime object handling across DTOs and models
+  - ✅ **Type safety** - Consistent int/DateTime types throughout the relationship system
+  - ✅ Active Record pattern implementation
+  - ✅ Comprehensive DTOs (CreateEnrollmentDTO, UpdateEnrollmentDTO)
+  - ✅ Comprehensive test coverage with relationship scenarios
+  - 📁 Location: `src/Api/Enrollments/Enrollment.php`
+
+### 📋 Planned Resources (2/11)
 
 - [ ] **Admins**
   - 🎯 Administrative user management
@@ -138,10 +152,10 @@ Each resource must meet these criteria before being marked as complete:
 
 | Status | Count | Percentage |
 |--------|-------|------------|
-| ✅ Completed | 8 | 80% |
+| ✅ Completed | 9 | 82% |
 | 🚧 In Development | 0 | 0% |
-| 📋 Planned | 2 | 20% |
-| **Total** | **10** | **100%** |
+| 📋 Planned | 2 | 18% |
+| **Total** | **11** | **100%** |
 
 ## Next Steps
 
