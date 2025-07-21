@@ -83,16 +83,21 @@ $course->save();
 
 The package provides PHP classes for managing these Canvas LMS resources:
 
-1. **Modules** - Course content organization
-2. **Users** - User management and enrollment
-3. **Courses** - Course creation and management
-4. **Assignments** - Assignment handling and grading
-5. **Admins** - Administrative user management
+### ✅ **Completed Resources (7/10)**
+
+1. **Courses** - Course creation and management
+2. **Modules** - Course content organization  
+3. **Module Items** - Individual content items within modules
+4. **Users** - User management and enrollment
+5. **Assignments** - Assignment handling and grading
 6. **Tabs** - Course navigation tabs
 7. **Quizzes** - Quiz creation and management
-8. **Pages** - Course content pages
-9. **Roles** - User role management
-10. **Submissions** - Assignment submission handling
+
+### 📋 **Planned Resources (3/10)**
+
+8. **Admins** - Administrative user management
+9. **Pages** - Course content pages
+10. **Roles** - User role management
 
 ## Key Links
 - **Repository:** https://github.com/jjuanrivvera/canvas-lms-kit

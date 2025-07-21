@@ -10,7 +10,7 @@ Our SDK follows the Active Record pattern, providing intuitive API interactions 
 
 #### Courses
 ```php
-use CanvasLmsKit\Api\Courses\Course;
+use CanvasLMS\Api\Courses\Course;
 
 // Using static method
 $course = Course::create([
@@ -30,7 +30,7 @@ $course->save();
 
 #### Users
 ```php
-use CanvasLmsKit\Api\Users\User;
+use CanvasLMS\Api\Users\User;
 
 $user = User::create([
     'name' => 'John Doe',
@@ -42,7 +42,7 @@ $user = User::create([
 
 #### Assignments
 ```php
-use CanvasLmsKit\Api\Assignments\Assignment;
+use CanvasLMS\Api\Assignments\Assignment;
 
 $assignment = Assignment::create([
     'course_id' => 123,
@@ -138,8 +138,8 @@ if ($course) {
 Use DTOs for complex data structures and validation:
 
 ```php
-use CanvasLmsKit\Dto\Courses\CreateCourseDTO;
-use CanvasLmsKit\Dto\Assignments\CreateAssignmentDTO;
+use CanvasLMS\Dto\Courses\CreateCourseDTO;
+use CanvasLMS\Dto\Assignments\CreateAssignmentDTO;
 
 // Create course with DTO
 $courseData = new CreateCourseDTO([
@@ -156,8 +156,8 @@ $course = Course::create($courseData->toArray());
 ## Error Handling
 
 ```php
-use CanvasLmsKit\Exceptions\CanvasApiException;
-use CanvasLmsKit\Exceptions\ValidationException;
+use CanvasLMS\Exceptions\CanvasApiException;
+use CanvasLMS\Exceptions\ValidationException;
 
 try {
     $course = Course::find(999);
@@ -191,8 +191,8 @@ The SDK supports managing multiple Canvas instances using configuration contexts
 
 #### University Multi-Campus Setup
 ```php
-use CanvasLmsKit\Config;
-use CanvasLmsKit\Api\Courses\Course;
+use CanvasLMS\Config;
+use CanvasLMS\Api\Courses\Course;
 
 // Configure main campus
 Config::setContext('main-campus');
@@ -391,8 +391,8 @@ EnvironmentConfig::setupForEnvironment($environment);
 #### Test Isolation
 ```php
 use PHPUnit\Framework\TestCase;
-use CanvasLmsKit\Config;
-use CanvasLmsKit\Api\Courses\Course;
+use CanvasLMS\Config;
+use CanvasLMS\Api\Courses\Course;
 
 class CourseTest extends TestCase
 {
@@ -460,7 +460,7 @@ class MultiEnvironmentIntegrationTest extends TestCase
 
 #### Configuration Validation
 ```php
-use CanvasLmsKit\Exceptions\ConfigurationException;
+use CanvasLMS\Exceptions\ConfigurationException;
 
 function validateAllEnvironments(): array
 {
@@ -515,6 +515,509 @@ function compareConfigurations(array $contexts): array
 }
 
 $comparison = compareConfigurations(['development', 'staging', 'production']);
+```
+
+## ModuleItem Usage Examples
+
+ModuleItem API provides comprehensive support for managing individual content items within Canvas modules. It requires both Course and Module context for operation.
+
+### Basic ModuleItem Operations
+
+#### Setting Context and Creating Items
+```php
+use CanvasLMS\Api\Courses\Course;
+use CanvasLMS\Api\Modules\Module;
+use CanvasLMS\Api\Modules\ModuleItem;
+use CanvasLMS\Dto\Modules\CreateModuleItemDTO;
+
+// Set the required context
+$course = Course::find(123);
+$module = Module::find(456);
+
+ModuleItem::setCourse($course);
+ModuleItem::setModule($module);
+
+// Create assignment module item
+$assignmentItem = ModuleItem::create([
+    'title' => 'Weekly Assignment',
+    'type' => 'Assignment',
+    'content_id' => 789,
+    'position' => 1,
+    'completion_requirement' => [
+        'type' => 'must_submit'
+    ]
+]);
+
+// Create external URL item
+$externalUrlItem = ModuleItem::create([
+    'title' => 'External Resource',
+    'type' => 'ExternalUrl',
+    'external_url' => 'https://example.com/resource',
+    'new_tab' => true
+]);
+```
+
+#### All Module Item Types
+```php
+// File item
+$fileItem = ModuleItem::create([
+    'title' => 'Course Syllabus',
+    'type' => 'File',
+    'content_id' => 123
+]);
+
+// Page item
+$pageItem = ModuleItem::create([
+    'title' => 'Introduction Page',
+    'type' => 'Page',
+    'page_url' => 'introduction-to-course'
+]);
+
+// Discussion item
+$discussionItem = ModuleItem::create([
+    'title' => 'Weekly Discussion',
+    'type' => 'Discussion',
+    'content_id' => 456
+]);
+
+// Quiz item
+$quizItem = ModuleItem::create([
+    'title' => 'Chapter Quiz',
+    'type' => 'Quiz',
+    'content_id' => 101,
+    'completion_requirement' => [
+        'type' => 'min_score',
+        'min_score' => 80
+    ]
+]);
+
+// SubHeader for organization
+$subheaderItem = ModuleItem::create([
+    'title' => 'Week 2: Advanced Topics',
+    'type' => 'SubHeader'
+]);
+
+// External Tool with iframe
+$externalToolItem = ModuleItem::create([
+    'title' => 'Interactive Learning Tool',
+    'type' => 'ExternalTool',
+    'external_url' => 'https://tool.example.com',
+    'new_tab' => false,
+    'iframe' => [
+        'width' => 800,
+        'height' => 600
+    ]
+]);
+```
+
+#### Canvas-Specific Operations
+```php
+// Student progress tracking
+$item = ModuleItem::find(123);
+
+// Mark as read (fulfills must_view requirement)
+$item->markAsRead();
+
+// Mark as manually done
+$item->markAsDone();
+
+// Remove manual completion
+$item->markAsNotDone();
+```
+
+### Advanced ModuleItem Features
+
+#### Completion Requirements
+```php
+// Different completion requirement types
+$requirements = [
+    // Must view the item
+    ['type' => 'must_view'],
+    
+    // Must contribute (assignments, discussions, pages)
+    ['type' => 'must_contribute'],
+    
+    // Must submit (assignments, quizzes)
+    ['type' => 'must_submit'],
+    
+    // Must achieve minimum score
+    ['type' => 'min_score', 'min_score' => 75],
+    
+    // Must manually mark as done
+    ['type' => 'must_mark_done']
+];
+
+// Create item with specific requirement
+$item = ModuleItem::create([
+    'title' => 'Required Reading',
+    'type' => 'Page',
+    'page_url' => 'required-reading',
+    'completion_requirement' => $requirements[0] // must_view
+]);
+```
+
+#### Using DTOs for Complex Operations
+```php
+use CanvasLMS\Dto\Modules\CreateModuleItemDTO;
+use CanvasLMS\Dto\Modules\UpdateModuleItemDTO;
+
+// Create with validation
+$createDto = new CreateModuleItemDTO([
+    'title' => 'Complex Assignment',
+    'type' => 'Assignment',
+    'content_id' => 999,
+    'position' => 5,
+    'indent' => 1,
+    'completion_requirement' => [
+        'type' => 'min_score',
+        'min_score' => 85
+    ]
+]);
+
+$item = ModuleItem::create($createDto);
+
+// Update using DTO
+$updateDto = new UpdateModuleItemDTO([
+    'title' => 'Updated Assignment Title',
+    'position' => 3
+]);
+
+ModuleItem::update($item->getId(), $updateDto);
+```
+
+#### Error Handling for ModuleItems
+```php
+use CanvasLMS\Exceptions\CanvasApiException;
+
+try {
+    // Attempt to create item with invalid URL
+    $item = ModuleItem::create([
+        'title' => 'Bad External URL',
+        'type' => 'ExternalUrl',
+        'external_url' => 'not-a-valid-url'
+    ]);
+    
+} catch (\InvalidArgumentException $e) {
+    echo "Validation Error: " . $e->getMessage();
+    
+} catch (CanvasApiException $e) {
+    echo "Canvas API Error: " . $e->getMessage();
+    echo "Status Code: " . $e->getStatusCode();
+    
+} catch (\Exception $e) {
+    echo "General Error: " . $e->getMessage();
+}
+```
+
+#### Multi-Context ModuleItem Management
+```php
+// Managing items across multiple courses/modules
+class ModuleItemManager
+{
+    public function createItemsAcrossModules(array $moduleContexts, array $itemData): array
+    {
+        $createdItems = [];
+        
+        foreach ($moduleContexts as $context) {
+            // Set context for each module
+            ModuleItem::setCourse($context['course']);
+            ModuleItem::setModule($context['module']);
+            
+            try {
+                $item = ModuleItem::create($itemData);
+                $createdItems[] = [
+                    'course_id' => $context['course']->getId(),
+                    'module_id' => $context['module']->getId(),
+                    'item' => $item,
+                    'success' => true
+                ];
+            } catch (\Exception $e) {
+                $createdItems[] = [
+                    'course_id' => $context['course']->getId(),
+                    'module_id' => $context['module']->getId(),
+                    'error' => $e->getMessage(),
+                    'success' => false
+                ];
+            }
+        }
+        
+        return $createdItems;
+    }
+}
+
+// Usage
+$manager = new ModuleItemManager();
+
+$contexts = [
+    ['course' => Course::find(123), 'module' => Module::find(456)],
+    ['course' => Course::find(124), 'module' => Module::find(457)]
+];
+
+$results = $manager->createItemsAcrossModules($contexts, [
+    'title' => 'Shared Assignment',
+    'type' => 'Assignment',
+    'content_id' => 999
+]);
+```
+
+## QuizSubmission Usage Examples
+
+QuizSubmission API manages quiz attempts and submissions in Canvas. It requires both Course and Quiz context for operation.
+
+### Basic QuizSubmission Operations
+
+#### Setting Context and Starting Submissions
+```php
+use CanvasLMS\Api\Courses\Course;
+use CanvasLMS\Api\Quizzes\Quiz;
+use CanvasLMS\Api\Quizzes\QuizSubmission;
+use CanvasLMS\Dto\Quizzes\CreateQuizSubmissionDTO;
+
+// Set the required context
+$course = Course::find(123);
+$quiz = Quiz::find(456);
+
+QuizSubmission::setCourse($course);
+QuizSubmission::setQuiz($quiz);
+
+// Start a new quiz submission
+$submission = QuizSubmission::start([
+    'access_code' => 'quiz-password-123'
+]);
+
+// Get current user's submission
+$userSubmission = QuizSubmission::getCurrentUserSubmission();
+
+// Find specific submission
+$submission = QuizSubmission::find(789);
+```
+
+#### Managing Quiz Attempts
+```php
+// List all submissions for the quiz
+$allSubmissions = QuizSubmission::fetchAll();
+
+// Get submissions with additional data
+$detailedSubmissions = QuizSubmission::fetchAll([
+    'include' => ['user', 'quiz', 'submission_history']
+]);
+
+// Get submissions for specific user
+$userSubmissions = QuizSubmission::fetchAll([
+    'user_id' => 123
+]);
+
+// Complete a quiz submission
+$completedSubmission = QuizSubmission::complete(789, [
+    'validation_token' => 'abc123def456',
+    'access_code' => 'quiz-password-123'
+]);
+```
+
+#### Submission Workflow
+```php
+// Typical quiz submission workflow
+$course = Course::find(123);
+$quiz = Quiz::find(456);
+
+QuizSubmission::setCourse($course);
+QuizSubmission::setQuiz($quiz);
+
+// 1. Start the submission
+$submission = QuizSubmission::start([
+    'access_code' => 'required-password'
+]);
+
+// 2. Answer questions (handled by Quiz Questions API)
+// Questions would be answered here via separate API calls
+
+// 3. Complete the submission
+$completedSubmission = QuizSubmission::complete($submission->getId(), [
+    'validation_token' => $submission->getValidationToken(),
+    'access_code' => 'required-password'
+]);
+
+// 4. Check final score
+echo "Final Score: " . $completedSubmission->getScore();
+echo "Kept Score: " . $completedSubmission->getKeptScore();
+```
+
+### Advanced QuizSubmission Features
+
+#### Manual Scoring and Grading
+```php
+use CanvasLMS\Dto\Quizzes\UpdateQuizSubmissionDTO;
+
+// Update submission with manual scoring
+$updateDto = new UpdateQuizSubmissionDTO([
+    'fudge_points' => 2.5,
+    'quiz_submissions' => [
+        [
+            'attempt' => 1,
+            'fudge_points' => 2.5
+        ]
+    ]
+]);
+
+$gradedSubmission = QuizSubmission::update(789, $updateDto);
+
+// Update multiple submissions at once
+$bulkUpdate = QuizSubmission::update(789, [
+    'quiz_submissions' => [
+        ['attempt' => 1, 'fudge_points' => 2.0],
+        ['attempt' => 2, 'fudge_points' => 1.5]
+    ]
+]);
+```
+
+#### Time Extensions and Special Accommodations
+```php
+// Grant time extension for specific submission
+$extendedSubmission = QuizSubmission::update(789, [
+    'quiz_submissions' => [
+        [
+            'attempt' => 1,
+            'extra_time' => 30, // Additional 30 minutes
+            'extra_attempts' => 1
+        ]
+    ]
+]);
+
+// Handle late submissions
+$lateSubmission = QuizSubmission::update(789, [
+    'quiz_submissions' => [
+        [
+            'attempt' => 1,
+            'end_at' => '2024-12-31T23:59:59Z', // Extended deadline
+            'fudge_points' => -5.0 // Late penalty
+        ]
+    ]
+]);
+```
+
+#### Submission Analytics and Reporting
+```php
+// Get comprehensive submission data
+$analyticsSubmissions = QuizSubmission::fetchAll([
+    'include' => [
+        'user',
+        'quiz', 
+        'submission_history',
+        'submission_comments'
+    ]
+]);
+
+foreach ($analyticsSubmissions as $submission) {
+    echo "User: " . $submission->getUser()->getName();
+    echo "Score: " . $submission->getScore() . "/" . $submission->getQuiz()->getPointsPossible();
+    echo "Attempts: " . $submission->getAttempt();
+    echo "Time Taken: " . $submission->getTimeSpent() . " seconds";
+    echo "Started: " . $submission->getStartedAt();
+    echo "Finished: " . $submission->getFinishedAt();
+}
+```
+
+#### Error Handling for Quiz Submissions
+```php
+use CanvasLMS\Exceptions\CanvasApiException;
+
+try {
+    // Attempt to start quiz without proper access
+    $submission = QuizSubmission::start([
+        'access_code' => 'wrong-password'
+    ]);
+    
+} catch (CanvasApiException $e) {
+    if ($e->getStatusCode() === 403) {
+        echo "Access denied: Invalid quiz password";
+    } elseif ($e->getStatusCode() === 422) {
+        echo "Validation error: " . $e->getMessage();
+    } else {
+        echo "Quiz submission error: " . $e->getMessage();
+    }
+    
+} catch (\Exception $e) {
+    echo "General error: " . $e->getMessage();
+}
+```
+
+#### Multi-Attempt Quiz Management
+```php
+// Handle multiple attempts for practice quizzes
+class QuizAttemptManager
+{
+    public function manageStudentAttempts(int $courseId, int $quizId, int $userId): array
+    {
+        $course = Course::find($courseId);
+        $quiz = Quiz::find($quizId);
+        
+        QuizSubmission::setCourse($course);
+        QuizSubmission::setQuiz($quiz);
+        
+        // Get all attempts for the user
+        $userSubmissions = QuizSubmission::fetchAll([
+            'user_id' => $userId
+        ]);
+        
+        $attempts = [];
+        foreach ($userSubmissions as $submission) {
+            $attempts[] = [
+                'attempt_number' => $submission->getAttempt(),
+                'score' => $submission->getScore(),
+                'kept_score' => $submission->getKeptScore(),
+                'started_at' => $submission->getStartedAt(),
+                'finished_at' => $submission->getFinishedAt(),
+                'time_spent' => $submission->getTimeSpent(),
+                'workflow_state' => $submission->getWorkflowState()
+            ];
+        }
+        
+        return [
+            'total_attempts' => count($attempts),
+            'best_score' => max(array_column($attempts, 'score')),
+            'latest_score' => end($attempts)['score'] ?? null,
+            'attempts' => $attempts
+        ];
+    }
+}
+
+// Usage
+$attemptManager = new QuizAttemptManager();
+$studentProgress = $attemptManager->manageStudentAttempts(123, 456, 789);
+
+echo "Student has made {$studentProgress['total_attempts']} attempts";
+echo "Best score: {$studentProgress['best_score']}";
+```
+
+#### Timed Quiz Handling
+```php
+// Handle timed quiz submissions with auto-complete
+try {
+    // Start timed quiz
+    $submission = QuizSubmission::start([
+        'access_code' => 'timed-quiz-password'
+    ]);
+    
+    // Check time remaining
+    $timeLimit = $submission->getQuiz()->getTimeLimit(); // in minutes
+    $startTime = new \DateTime($submission->getStartedAt());
+    $now = new \DateTime();
+    $timeElapsed = $now->getTimestamp() - $startTime->getTimestamp();
+    $timeRemaining = ($timeLimit * 60) - $timeElapsed; // in seconds
+    
+    if ($timeRemaining <= 0) {
+        // Auto-submit if time expired
+        $autoSubmitted = QuizSubmission::complete($submission->getId(), [
+            'validation_token' => $submission->getValidationToken()
+        ]);
+        echo "Quiz auto-submitted due to time limit";
+    } else {
+        echo "Time remaining: " . gmdate("H:i:s", $timeRemaining);
+    }
+    
+} catch (CanvasApiException $e) {
+    echo "Timed quiz error: " . $e->getMessage();
+}
 ```
 
 ## Navigation

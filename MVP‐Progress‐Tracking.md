@@ -4,7 +4,7 @@ This page tracks the implementation status of the 10 core Canvas LMS resources t
 
 ## 10 Core Resources Implementation Status
 
-### ✅ Completed Resources (5/10)
+### ✅ Completed Resources (8/10)
 
 - [x] **Courses** 
   - ✅ Full CRUD operations (Create, Read, Update, Delete)
@@ -51,7 +51,38 @@ This page tracks the implementation status of the 10 core Canvas LMS resources t
   - ✅ Test coverage complete
   - 📁 Location: `src/Api/Tabs/Tab.php`
 
-### 📋 Planned Resources (5/10)
+- [x] **Quizzes**
+  - ✅ Full CRUD operations
+  - ✅ Quiz publishing and management
+  - ✅ Quiz submission handling
+  - ✅ Advanced quiz features (time limits, attempts, etc.)
+  - ✅ Active Record pattern implementation
+  - ✅ Comprehensive DTOs (Create/Update)
+  - ✅ Security validation and XSS protection
+  - 📁 Location: `src/Api/Quizzes/Quiz.php`
+
+- [x] **Module Items**
+  - ✅ Full CRUD operations with dual dependency pattern
+  - ✅ All Canvas item types support (File, Page, Assignment, Quiz, etc.)
+  - ✅ Canvas-specific operations (markAsRead, markAsDone)
+  - ✅ Completion requirements handling
+  - ✅ External tool and iframe configuration
+  - ✅ Active Record pattern implementation
+  - ✅ Comprehensive DTOs with validation
+  - ✅ Security enhancements (URL validation, type validation)
+  - 📁 Location: `src/Api/Modules/ModuleItem.php`
+
+- [x] **Quiz Submissions**
+  - ✅ Full CRUD operations for quiz submission management
+  - ✅ Quiz answer handling and submission workflow
+  - ✅ Attempt tracking and validation
+  - ✅ Auto-submission and time limit handling
+  - ✅ Active Record pattern implementation
+  - ✅ Comprehensive DTOs (Create/Update)
+  - ✅ Integration with Quiz API
+  - 📁 Location: `src/Api/Quizzes/QuizSubmission.php`
+
+### 📋 Planned Resources (2/10)
 
 - [ ] **Admins**
   - 🎯 Administrative user management
@@ -60,13 +91,6 @@ This page tracks the implementation status of the 10 core Canvas LMS resources t
   - 📅 Target: Q1 2024
   - 📁 Planned location: `src/Api/Admins/Admin.php`
 
-- [ ] **Quizzes**
-  - 🎯 Quiz creation and management
-  - 🎯 Question bank integration
-  - 🎯 Grading and feedback systems
-  - 🎯 Quiz attempt tracking
-  - 📅 Target: Q1 2024
-  - 📁 Planned location: `src/Api/Quizzes/Quiz.php`
 
 - [ ] **Pages**
   - 🎯 Course content page management
@@ -114,21 +138,20 @@ Each resource must meet these criteria before being marked as complete:
 
 | Status | Count | Percentage |
 |--------|-------|------------|
-| ✅ Completed | 5 | 50% |
+| ✅ Completed | 8 | 80% |
 | 🚧 In Development | 0 | 0% |
-| 📋 Planned | 5 | 50% |
+| 📋 Planned | 2 | 20% |
 | **Total** | **10** | **100%** |
 
 ## Next Steps
 
 ### Immediate Priorities (Q1 2024)
 1. **Admins** - Start with basic admin user management
-2. **Quizzes** - Begin with simple quiz CRUD operations
+2. **Pages** - Course content management system
 
 ### Upcoming Features (Q2 2024)
-3. **Pages** - Course content management
-4. **Roles** - Permission system integration
-5. **Submissions** - Assignment workflow completion
+3. **Roles** - Permission system integration
+4. **Submissions** - Assignment workflow completion
 
 ## Navigation
 - [← Implementation Examples](Implementation-Examples)
