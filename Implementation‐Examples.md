@@ -760,6 +760,188 @@ $results = $manager->createItemsAcrossModules($contexts, [
 ]);
 ```
 
+## Module Relock and Prerequisites
+
+### Relocking Module Progressions
+
+```php
+use CanvasLMS\Api\Courses\Course;
+use CanvasLMS\Api\Modules\Module;
+
+// Set course context
+$course = Course::find(123);
+Module::setCourse($course);
+
+// Find a module that has prerequisites
+$module = Module::find(456);
+
+// Relock the module - resets progressions to default locked state
+$success = $module->relock();
+
+if ($success) {
+    echo "Module progressions have been reset";
+    echo "State: " . $module->getState(); // Will show 'locked' for students
+}
+```
+
+### Managing Module Prerequisites
+
+```php
+// Create a module with prerequisites
+$advancedModule = Module::create([
+    'name' => 'Advanced Topics',
+    'position' => 5,
+    'prerequisiteModuleIds' => [1, 2], // Must complete modules 1 and 2 first
+    'requireSequentialProgress' => true,
+    'requirementType' => 'all' // Must complete all requirements
+]);
+
+// Update prerequisites for existing module
+$module = Module::find(456);
+$module->setPrerequisiteModuleIds([1, 2, 3]);
+$module->save();
+
+// Note: Prerequisites must have lower position values
+// The SDK validates this automatically
+```
+
+### Module Completion Requirements
+
+```php
+// Create module with specific completion requirements
+$module = Module::create([
+    'name' => 'Week 1: Introduction',
+    'position' => 1,
+    'requireSequentialProgress' => true,
+    'requirementType' => 'all', // 'all' or 'one'
+    'publishFinalGrade' => true // Publish grade to SIS on completion
+]);
+
+// Add items with completion requirements
+$readingItem = $module->createModuleItem([
+    'title' => 'Required Reading',
+    'type' => 'Page',
+    'page_url' => 'week-1-reading',
+    'completion_requirement' => [
+        'type' => 'must_view'
+    ]
+]);
+
+$quizItem = $module->createModuleItem([
+    'title' => 'Week 1 Quiz',
+    'type' => 'Quiz',
+    'content_id' => 789,
+    'completion_requirement' => [
+        'type' => 'min_score',
+        'min_score' => 80
+    ]
+]);
+```
+
+### Module Publishing Control
+
+```php
+// Control module visibility
+$module = Module::find(456);
+
+// Publish module (make visible to students)
+$module->setPublished(true);
+$module->save();
+
+// Unpublish module (hide from students)
+$module->setPublished(false);
+$module->save();
+
+// Create unpublished module (draft)
+$draftModule = Module::create([
+    'name' => 'Future Content (Draft)',
+    'position' => 10,
+    'published' => false // Hidden from students
+]);
+```
+
+### Complex Module Progression Example
+
+```php
+class ModuleProgressionManager
+{
+    public function setupCourseModules(int $courseId): void
+    {
+        $course = Course::find($courseId);
+        Module::setCourse($course);
+        
+        // Module 1: Basics (no prerequisites)
+        $basicsModule = Module::create([
+            'name' => 'Module 1: Basics',
+            'position' => 1,
+            'requireSequentialProgress' => true,
+            'published' => true
+        ]);
+        
+        // Module 2: Intermediate (requires Module 1)
+        $intermediateModule = Module::create([
+            'name' => 'Module 2: Intermediate',
+            'position' => 2,
+            'prerequisiteModuleIds' => [$basicsModule->getId()],
+            'requireSequentialProgress' => true,
+            'published' => true
+        ]);
+        
+        // Module 3: Advanced (requires Modules 1 and 2)
+        $advancedModule = Module::create([
+            'name' => 'Module 3: Advanced',
+            'position' => 3,
+            'prerequisiteModuleIds' => [
+                $basicsModule->getId(),
+                $intermediateModule->getId()
+            ],
+            'requirementType' => 'all',
+            'requireSequentialProgress' => true,
+            'published' => true
+        ]);
+        
+        // Module 4: Final Project (requires all previous, publishes grade)
+        $finalModule = Module::create([
+            'name' => 'Module 4: Final Project',
+            'position' => 4,
+            'prerequisiteModuleIds' => [
+                $basicsModule->getId(),
+                $intermediateModule->getId(),
+                $advancedModule->getId()
+            ],
+            'requirementType' => 'all',
+            'publishFinalGrade' => true,
+            'published' => false // Will publish when ready
+        ]);
+    }
+    
+    public function checkStudentProgress(int $courseId, int $studentId): array
+    {
+        $course = Course::find($courseId);
+        Module::setCourse($course);
+        
+        // Get all modules with student progress
+        $modules = Module::fetchAll([
+            'student_id' => $studentId,
+            'include' => ['items']
+        ]);
+        
+        $progress = [];
+        foreach ($modules as $module) {
+            $progress[] = [
+                'module_name' => $module->getName(),
+                'state' => $module->getState(), // locked, unlocked, started, completed
+                'completed_at' => $module->getCompletedAt(),
+                'prerequisites' => $module->getPrerequisiteModuleIds(),
+                'items_count' => $module->getItemsCount()
+            ];
+        }
+        
+        return $progress;
+    }
+}
+```
+
 ## Enrollment Relationships Usage Examples
 
 The Enrollment API provides explicit relationship methods to access related Course and User objects, avoiding conflicts with Canvas API data structure. This enables clean, intuitive access to related entities.
@@ -1133,6 +1315,337 @@ foreach ($sectionData as $section) {
 }
 ```
 
+## Module Assignment Overrides Usage Examples
+
+Module Assignment Overrides allow applying modules to specific students or sections within a course. When active overrides exist on a module, only students who have an applicable override can access the module and are assigned its items.
+
+### Basic Module Override Operations
+
+#### Listing Module Overrides
+```php
+use CanvasLMS\Api\Courses\Course;
+use CanvasLMS\Api\Modules\Module;
+
+// Set the required context
+$course = Course::find(123);
+Module::setCourse($course);
+
+// Get a specific module
+$module = Module::find(456);
+
+// List all assignment overrides for the module
+$overrides = $module->listOverrides();
+
+foreach ($overrides as $override) {
+    echo "Override: " . $override->getTitle() . "\n";
+    
+    // Check what type of override it is
+    if ($override->getCourseSection()) {
+        echo "  Section: " . $override->getCourseSection()['name'] . "\n";
+    } elseif ($override->getStudents()) {
+        echo "  Students: " . count($override->getStudents()) . " students\n";
+    } elseif ($override->getGroup()) {
+        echo "  Group: " . $override->getGroup()['name'] . "\n";
+    }
+}
+```
+
+#### Bulk Updating Module Overrides
+```php
+use CanvasLMS\Dto\Modules\BulkUpdateModuleAssignmentOverridesDTO;
+
+// Create a DTO for bulk updates
+$dto = new BulkUpdateModuleAssignmentOverridesDTO();
+
+// Add section override
+$dto->addSectionOverride(123, null, 'Section A Students');
+
+// Add student override
+$dto->addStudentOverride([456, 789, 101], null, 'Special Group');
+
+// Add group override (requires Differentiation Tags)
+$dto->addGroupOverride(321, null, 'Advanced Students');
+
+// Apply the overrides to the module
+$module->bulkUpdateOverrides($dto);
+
+// Or use array syntax
+$module->bulkUpdateOverrides([
+    ['course_section_id' => 123],
+    ['student_ids' => [456, 789], 'title' => 'Special Students'],
+    ['group_id' => 321]
+]);
+```
+
+### Advanced Module Override Features
+
+#### Managing Section-Specific Access
+```php
+// Restrict module to specific sections only
+$module->bulkUpdateOverrides([
+    [
+        'course_section_id' => 101,
+        'title' => 'Morning Section'
+    ],
+    [
+        'course_section_id' => 102,
+        'title' => 'Evening Section'
+    ]
+]);
+
+// Now only students in sections 101 and 102 can access this module
+```
+
+#### Creating Individual Student Overrides
+```php
+// Grant module access to specific students
+$specialStudents = [123, 456, 789]; // Student IDs
+
+$module->bulkUpdateOverrides([
+    [
+        'student_ids' => $specialStudents,
+        'title' => 'Extended Access Students'
+    ]
+]);
+```
+
+#### Updating Existing Overrides
+```php
+// First, get existing overrides
+$existingOverrides = $module->listOverrides();
+
+// Find the override to update
+$overrideToUpdate = null;
+foreach ($existingOverrides as $override) {
+    if ($override->getTitle() === 'Special Students') {
+        $overrideToUpdate = $override;
+        break;
+    }
+}
+
+// Update with new student list
+if ($overrideToUpdate) {
+    $module->bulkUpdateOverrides([
+        [
+            'id' => $overrideToUpdate->getId(), // Include ID to update
+            'student_ids' => [456, 789, 101, 202], // New student list
+            'title' => 'Updated Special Students'
+        ]
+    ]);
+}
+```
+
+#### Clearing All Module Overrides
+```php
+// Remove all overrides - module becomes available to all students
+$module->bulkUpdateOverrides([]);
+// or
+$dto = new BulkUpdateModuleAssignmentOverridesDTO();
+$dto->clearOverrides();
+$module->bulkUpdateOverrides($dto);
+```
+
+### Module Override Management Patterns
+
+#### Differentiated Learning Paths
+```php
+class DifferentiatedLearningManager
+{
+    public function setupLearningPaths(int $courseId): void
+    {
+        $course = Course::find($courseId);
+        Module::setCourse($course);
+        
+        // Get all modules
+        $modules = Module::fetchAll();
+        
+        // Setup beginner path
+        $beginnerModules = array_filter($modules, fn($m) => 
+            str_contains($m->getName(), 'Beginner'));
+        
+        foreach ($beginnerModules as $module) {
+            $module->bulkUpdateOverrides([
+                [
+                    'course_section_id' => 201, // Beginner section
+                    'title' => 'Beginner Track Students'
+                ]
+            ]);
+        }
+        
+        // Setup advanced path
+        $advancedModules = array_filter($modules, fn($m) => 
+            str_contains($m->getName(), 'Advanced'));
+        
+        foreach ($advancedModules as $module) {
+            $module->bulkUpdateOverrides([
+                [
+                    'course_section_id' => 202, // Advanced section
+                    'title' => 'Advanced Track Students'
+                ]
+            ]);
+        }
+    }
+}
+```
+
+#### Special Accommodations
+```php
+// Grant extended access to students with accommodations
+class AccommodationManager
+{
+    public function grantExtendedAccess(
+        int $courseId, 
+        array $studentIds, 
+        array $moduleIds
+    ): void {
+        $course = Course::find($courseId);
+        Module::setCourse($course);
+        
+        foreach ($moduleIds as $moduleId) {
+            $module = Module::find($moduleId);
+            
+            // Get existing overrides
+            $existingOverrides = $module->listOverrides();
+            
+            // Build new override list preserving existing ones
+            $newOverrides = [];
+            
+            // Keep existing overrides
+            foreach ($existingOverrides as $override) {
+                if ($override->getCourseSection()) {
+                    $newOverrides[] = [
+                        'id' => $override->getId(),
+                        'course_section_id' => $override->getCourseSection()['id']
+                    ];
+                } elseif ($override->getStudents()) {
+                    $newOverrides[] = [
+                        'id' => $override->getId(),
+                        'student_ids' => array_column($override->getStudents(), 'id'),
+                        'title' => $override->getTitle()
+                    ];
+                }
+            }
+            
+            // Add accommodation override
+            $newOverrides[] = [
+                'student_ids' => $studentIds,
+                'title' => 'Extended Access - Accommodations'
+            ];
+            
+            $module->bulkUpdateOverrides($newOverrides);
+        }
+    }
+}
+```
+
+#### Module Release Schedule
+```php
+// Control module access based on performance
+class ProgressBasedReleaseManager
+{
+    public function updateModuleAccess(
+        int $courseId,
+        int $moduleId,
+        array $qualifiedStudentIds
+    ): void {
+        $course = Course::find($courseId);
+        Module::setCourse($course);
+        
+        $module = Module::find($moduleId);
+        
+        // Only qualified students can access the next module
+        $module->bulkUpdateOverrides([
+            [
+                'student_ids' => $qualifiedStudentIds,
+                'title' => 'Qualified for Next Module'
+            ]
+        ]);
+    }
+    
+    public function checkAndReleaseModules(int $courseId): void
+    {
+        $course = Course::find($courseId);
+        Module::setCourse($course);
+        
+        $modules = Module::fetchAll();
+        
+        foreach ($modules as $module) {
+            // Skip if no prerequisites
+            if (empty($module->getPrerequisiteModuleIds())) {
+                continue;
+            }
+            
+            // Get students who completed prerequisites
+            $qualifiedStudents = $this->getQualifiedStudents(
+                $courseId, 
+                $module->getPrerequisiteModuleIds()
+            );
+            
+            // Update module access
+            if (!empty($qualifiedStudents)) {
+                $this->updateModuleAccess(
+                    $courseId,
+                    $module->getId(),
+                    $qualifiedStudents
+                );
+            }
+        }
+    }
+    
+    private function getQualifiedStudents(
+        int $courseId, 
+        array $prerequisiteModuleIds
+    ): array {
+        // Implementation would check module completion status
+        // This is a placeholder
+        return [];
+    }
+}
+```
+
+#### Group Project Module Management
+```php
+// Manage module access for group projects
+class GroupProjectModuleManager
+{
+    public function setupGroupModules(
+        int $courseId,
+        array $groupAssignments
+    ): void {
+        $course = Course::find($courseId);
+        Module::setCourse($course);
+        
+        foreach ($groupAssignments as $assignment) {
+            $module = Module::find($assignment['module_id']);
+            
+            // Each group gets their own module variant
+            $overrides = [];
+            foreach ($assignment['groups'] as $group) {
+                $overrides[] = [
+                    'student_ids' => $group['student_ids'],
+                    'title' => "Group {$group['name']} - Project Module"
+                ];
+            }
+            
+            $module->bulkUpdateOverrides($overrides);
+        }
+    }
+}
+
+// Usage
+$manager = new GroupProjectModuleManager();
+$manager->setupGroupModules(123, [
+    [
+        'module_id' => 456,
+        'groups' => [
+            ['name' => 'Alpha', 'student_ids' => [1, 2, 3]],
+            ['name' => 'Beta', 'student_ids' => [4, 5, 6]],
+            ['name' => 'Gamma', 'student_ids' => [7, 8, 9]]
+        ]
+    ]
+]);
+```
+
 ## QuizSubmission Usage Examples
 
 QuizSubmission API manages quiz attempts and submissions in Canvas. It requires both Course and Quiz context for operation.
@@ -1390,6 +1903,255 @@ try {
     
 } catch (CanvasApiException $e) {
     echo "Timed quiz error: " . $e->getMessage();
+}
+```
+
+## Discussion Topics Usage Examples
+
+Discussion Topics API provides comprehensive support for creating and managing course discussions in Canvas.
+
+### Basic Discussion Topic Operations
+
+#### Creating Discussion Topics
+```php
+use CanvasLMS\Api\Courses\Course;
+use CanvasLMS\Api\DiscussionTopics\DiscussionTopic;
+use CanvasLMS\Dto\DiscussionTopics\CreateDiscussionTopicDTO;
+
+// Set course context
+$course = Course::find(123);
+DiscussionTopic::setCourse($course);
+
+// Create a basic discussion
+$discussion = DiscussionTopic::create([
+    'title' => 'Week 1 Discussion',
+    'message' => 'Please discuss the reading materials',
+    'discussion_type' => 'threaded',
+    'published' => true
+]);
+
+// Create with more options
+$discussion = DiscussionTopic::create([
+    'title' => 'Group Discussion',
+    'message' => 'Collaborate with your team',
+    'discussion_type' => 'side_comment',
+    'require_initial_post' => true,
+    'delayed_post_at' => '2024-01-15T09:00:00Z',
+    'lock_at' => '2024-01-22T23:59:59Z'
+]);
+```
+
+#### Managing Discussion Settings
+```php
+// Find and update a discussion
+$discussion = DiscussionTopic::find(456);
+
+// Update properties
+$discussion->setTitle('Updated Discussion Title');
+$discussion->setRequireInitialPost(true);
+$discussion->setAllowRating(true);
+$discussion->setOnlyGradersCanRate(true);
+$discussion->save();
+
+// Pin important discussions
+$discussion->pin();
+
+// Lock discussion to prevent new posts
+$discussion->lock();
+
+// Unlock later if needed
+$discussion->unlock();
+
+// Unpin when no longer featured
+$discussion->unpin();
+```
+
+### Graded Discussions
+
+```php
+// Create a graded discussion
+$gradedDiscussion = DiscussionTopic::create([
+    'title' => 'Graded Discussion: Ethics in Technology',
+    'message' => 'Discuss the ethical implications of AI',
+    'discussion_type' => 'threaded',
+    'points_possible' => 50.0,
+    'grading_type' => 'points',
+    'assignment' => [
+        'due_at' => '2024-01-20T23:59:59Z',
+        'lock_at' => '2024-01-21T23:59:59Z'
+    ]
+]);
+
+// Update grading settings
+$discussion = DiscussionTopic::find(789);
+$discussion->setPointsPossible(100.0);
+$discussion->setGradingType('percent');
+$discussion->save();
+```
+
+### Advanced Discussion Features
+
+#### Podcasts and Attachments
+```php
+// Create discussion with podcast enabled
+$podcastDiscussion = DiscussionTopic::create([
+    'title' => 'Audio Discussion',
+    'message' => 'Record your thoughts',
+    'podcast_enabled' => true,
+    'podcast_has_student_posts' => false // Will update when students post
+]);
+
+// Discussion with file attachment
+$discussionWithFile = DiscussionTopic::create([
+    'title' => 'Review the Attached Document',
+    'message' => 'Please review and discuss',
+    'attachment' => [
+        'filename' => 'guidelines.pdf',
+        'content_type' => 'application/pdf'
+    ]
+]);
+```
+
+#### Section-Specific Discussions
+```php
+// Create discussion for specific sections only
+$sectionDiscussion = DiscussionTopic::create([
+    'title' => 'Section A Discussion',
+    'message' => 'For Section A students only',
+    'is_section_specific' => true,
+    'specific_sections' => ['section_123', 'section_456']
+]);
+```
+
+#### Anonymous Discussions
+```php
+// Create anonymous discussion
+$anonymousDiscussion = DiscussionTopic::create([
+    'title' => 'Anonymous Feedback',
+    'message' => 'Share your honest feedback',
+    'anonymous_state' => 'full_anonymity' // or 'partial_anonymity'
+]);
+```
+
+### Discussion Management Patterns
+
+#### Weekly Discussion Generator
+```php
+class WeeklyDiscussionManager
+{
+    public function createWeeklyDiscussions(int $courseId, int $numberOfWeeks): array
+    {
+        $course = Course::find($courseId);
+        DiscussionTopic::setCourse($course);
+        
+        $discussions = [];
+        $startDate = new DateTime('next Monday');
+        
+        for ($week = 1; $week <= $numberOfWeeks; $week++) {
+            $postAt = clone $startDate;
+            $lockAt = clone $startDate;
+            $lockAt->modify('+6 days 23:59:59');
+            
+            $discussion = DiscussionTopic::create([
+                'title' => "Week {$week} Discussion",
+                'message' => "Discussion topics for week {$week}",
+                'discussion_type' => 'threaded',
+                'require_initial_post' => true,
+                'delayed_post_at' => $postAt->format('c'),
+                'lock_at' => $lockAt->format('c'),
+                'points_possible' => 10.0,
+                'grading_type' => 'points'
+            ]);
+            
+            $discussions[] = $discussion;
+            $startDate->modify('+1 week');
+        }
+        
+        return $discussions;
+    }
+}
+```
+
+#### Discussion Analytics
+```php
+class DiscussionAnalytics
+{
+    public function getDiscussionStats(int $courseId): array
+    {
+        $course = Course::find($courseId);
+        DiscussionTopic::setCourse($course);
+        
+        $allDiscussions = DiscussionTopic::fetchAll();
+        
+        $stats = [
+            'total' => count($allDiscussions),
+            'published' => 0,
+            'locked' => 0,
+            'pinned' => 0,
+            'graded' => 0,
+            'anonymous' => 0,
+            'with_podcasts' => 0
+        ];
+        
+        foreach ($allDiscussions as $discussion) {
+            if ($discussion->getPublished()) $stats['published']++;
+            if ($discussion->getLocked()) $stats['locked']++;
+            if ($discussion->getPinned()) $stats['pinned']++;
+            if ($discussion->getAssignmentId()) $stats['graded']++;
+            if ($discussion->getAnonymousState()) $stats['anonymous']++;
+            if ($discussion->getPodcastEnabled()) $stats['with_podcasts']++;
+        }
+        
+        return $stats;
+    }
+}
+```
+
+#### Batch Discussion Operations
+```php
+class BatchDiscussionManager
+{
+    public function lockOldDiscussions(int $courseId, int $daysOld): int
+    {
+        $course = Course::find($courseId);
+        DiscussionTopic::setCourse($course);
+        
+        $discussions = DiscussionTopic::fetchAll();
+        $cutoffDate = new DateTime("-{$daysOld} days");
+        $lockedCount = 0;
+        
+        foreach ($discussions as $discussion) {
+            $createdAt = new DateTime($discussion->getCreatedAt());
+            
+            if ($createdAt < $cutoffDate && !$discussion->getLocked()) {
+                $discussion->lock();
+                $lockedCount++;
+            }
+        }
+        
+        return $lockedCount;
+    }
+    
+    public function pinImportantDiscussions(int $courseId, array $keywords): array
+    {
+        $course = Course::find($courseId);
+        DiscussionTopic::setCourse($course);
+        
+        $discussions = DiscussionTopic::fetchAll();
+        $pinnedDiscussions = [];
+        
+        foreach ($discussions as $discussion) {
+            foreach ($keywords as $keyword) {
+                if (stripos($discussion->getTitle(), $keyword) !== false) {
+                    $discussion->pin();
+                    $pinnedDiscussions[] = $discussion;
+                    break;
+                }
+            }
+        }
+        
+        return $pinnedDiscussions;
+    }
 }
 ```
 

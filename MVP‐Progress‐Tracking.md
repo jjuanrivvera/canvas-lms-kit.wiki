@@ -4,7 +4,7 @@ This page tracks the implementation status of the core Canvas LMS resources that
 
 ## Core Resources Implementation Status
 
-### ✅ Completed Resources (9/11)
+### ✅ Completed Resources (11/13)
 
 - [x] **Courses** 
   - ✅ Full CRUD operations (Create, Read, Update, Delete)
@@ -96,7 +96,34 @@ This page tracks the implementation status of the core Canvas LMS resources that
   - ✅ Comprehensive test coverage with relationship scenarios
   - 📁 Location: `src/Api/Enrollments/Enrollment.php`
 
-### 📋 Planned Resources (2/11)
+- [x] **Discussion Topics**
+  - ✅ Full CRUD operations
+  - ✅ Canvas-specific features (lock/unlock, pin/unpin)
+  - ✅ Graded discussion support with Assignment integration
+  - ✅ Discussion types (threaded, side_comment, flat)
+  - ✅ Active Record pattern implementation
+  - ✅ Comprehensive DTOs (CreateDiscussionTopicDTO, UpdateDiscussionTopicDTO)
+  - ✅ Anonymous discussion support
+  - ✅ Podcast and attachment handling
+  - ✅ Section-specific discussions
+  - 📁 Location: `src/Api/DiscussionTopics/DiscussionTopic.php`
+
+- [x] **Submissions**
+  - ✅ Assignment submission handling
+  - ✅ File upload management integration
+  - ✅ Grading and feedback support
+  - ✅ Active Record pattern implementation
+  - ✅ Integration with Assignment API
+  - 📁 Location: `src/Api/Submissions/Submission.php`
+
+- [x] **Files**
+  - ✅ File upload and management
+  - ✅ Canvas 3-step upload process
+  - ✅ File metadata handling
+  - ✅ Active Record pattern implementation
+  - 📁 Location: `src/Api/Files/File.php`
+
+### 📋 Planned Resources (2/13)
 
 - [ ] **Admins**
   - 🎯 Administrative user management
@@ -104,6 +131,14 @@ This page tracks the implementation status of the core Canvas LMS resources that
   - 🎯 Role assignment capabilities
   - 📅 Target: Q1 2024
   - 📁 Planned location: `src/Api/Admins/Admin.php`
+
+- [ ] **Pages**
+  - 🎯 Course content page management
+  - 🎯 HTML content handling
+  - 🎯 Page publishing controls
+  - 🎯 Revision history tracking
+  - 📅 Target: Q2 2024
+  - 📁 Planned location: `src/Api/Pages/Page.php`
 
 
 - [ ] **Pages**
@@ -152,10 +187,10 @@ Each resource must meet these criteria before being marked as complete:
 
 | Status | Count | Percentage |
 |--------|-------|------------|
-| ✅ Completed | 9 | 82% |
+| ✅ Completed | 11 | 85% |
 | 🚧 In Development | 0 | 0% |
-| 📋 Planned | 2 | 18% |
-| **Total** | **11** | **100%** |
+| 📋 Planned | 2 | 15% |
+| **Total** | **13** | **100%** |
 
 ## Next Steps
 
@@ -163,9 +198,13 @@ Each resource must meet these criteria before being marked as complete:
 1. **Admins** - Start with basic admin user management
 2. **Pages** - Course content management system
 
-### Upcoming Features (Q2 2024)
-3. **Roles** - Permission system integration
-4. **Submissions** - Assignment workflow completion
+### Future Considerations
+Additional resources that may be added based on community needs:
+- **Roles** - Permission system integration
+- **Sections** - Course section management
+- **Rubrics** - Grading rubric support
+- **Groups** - Student group management
+- **External Tools** - LTI integration support
 
 ## Navigation
 - [← Implementation Examples](Implementation-Examples)
