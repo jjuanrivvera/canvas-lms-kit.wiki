@@ -342,6 +342,94 @@ Config::autoDetect(); // Automatically loads from environment
 Config::autoDetect('production');
 ```
 
+### Middleware Configuration Examples
+
+#### Default Middleware (Zero Configuration)
+```php
+// No setup needed - automatic retry and rate limiting!
+use CanvasLMS\Api\Courses\Course;
+
+$course = Course::find(123); // Automatically protected
+```
+
+#### Customizing Middleware Globally
+```php
+use CanvasLMS\Config;
+
+// Configure middleware for all API calls
+Config::setMiddleware([
+    'retry' => [
+        'max_attempts' => 5,
+        'delay' => 2000,        // Start with 2 second delay
+        'multiplier' => 2,      // Exponential backoff
+        'jitter' => true,       // Add randomness to prevent thundering herd
+    ],
+    'rate_limit' => [
+        'bucket_size' => 3000,  // Canvas default
+        'leak_rate' => 50,      // Units leaked per second
+        'wait_on_limit' => true,// Wait when rate limited
+        'max_wait_time' => 60,  // Max 60 seconds wait
+    ],
+    'logging' => [
+        'enabled' => true,
+        'log_level' => 'debug',
+        'log_timing' => true,
+    ],
+]);
+```
+
+#### Per-Environment Middleware
+```php
+// Development environment - aggressive retry, no rate limiting
+Config::setContext('development');
+Config::setApiKey('dev-key');
+Config::setBaseUrl('https://dev.canvas.local');
+Config::setMiddleware([
+    'retry' => ['max_attempts' => 10, 'delay' => 100],
+    'rate_limit' => ['enabled' => false],
+    'logging' => ['enabled' => true, 'log_level' => 'debug'],
+]);
+
+// Production environment - conservative settings
+Config::setContext('production');
+Config::setApiKey('prod-key');
+Config::setBaseUrl('https://canvas.company.com');
+Config::setMiddleware([
+    'retry' => ['max_attempts' => 3, 'delay' => 1000],
+    'rate_limit' => ['wait_on_limit' => true, 'max_wait_time' => 30],
+    'logging' => ['enabled' => true, 'log_level' => 'warning'],
+]);
+
+// Test environment - fail fast
+Config::setContext('test');
+Config::setApiKey('test-key');
+Config::setBaseUrl('https://test.canvas.local');
+Config::setMiddleware([
+    'retry' => ['max_attempts' => 1],
+    'rate_limit' => ['wait_on_limit' => false],
+]);
+```
+
+#### Disabling Specific Middleware
+```php
+// Disable rate limiting for batch operations
+Config::setMiddleware([
+    'rate_limit' => ['enabled' => false],
+]);
+
+// Effectively disable retry by setting max_attempts to 1
+Config::setMiddleware([
+    'retry' => ['max_attempts' => 1],
+]);
+
+// Disable all middleware (not recommended)
+Config::setMiddleware([
+    'retry' => ['max_attempts' => 1],
+    'rate_limit' => ['enabled' => false],
+    'logging' => ['enabled' => false],
+]);
+```
+
 #### Environment-Specific Configuration Class
 ```php
 class EnvironmentConfig

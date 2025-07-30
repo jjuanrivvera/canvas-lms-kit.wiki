@@ -1,4 +1,4 @@
-# Canvas LMS PHP Package
+# Canvas LMS PHP SDK
 
 **Purpose:** Give PHP developers a smooth way to interact with Canvas LMS API
 
@@ -8,13 +8,16 @@
 - PHPUnit
 - PHPStan (Level 6)
 - PSR-12 Coding Standards
+- Guzzle HTTP Client
 
 ## Key Features
+- **Zero-Configuration Middleware** - Automatic retry and rate limiting out of the box
 - **Context-Aware Configuration** - Support for multiple Canvas instances with isolated contexts
 - **Environment Auto-Detection** - Automatic configuration from CANVAS_* environment variables
 - **Active Record Pattern** - Intuitive object-oriented API for Canvas resources
 - **Multi-Tenant Support** - Seamless switching between different Canvas environments
-- **Comprehensive Testing** - Full test coverage with PHPUnit and context isolation
+- **Comprehensive Testing** - 1000+ tests with full coverage
+- **Type Safety** - Full PHP 8.1+ type declarations throughout
 
 ## Quick Start
 
@@ -28,11 +31,17 @@ composer require jjuanrivvera/canvas-lms-kit
 #### Basic Configuration
 ```php
 <?php
-use CanvasLmsKit\Config;
+use CanvasLMS\Config;
 
 Config::setApiKey('your-canvas-api-key');
-Config::setBaseUrl('https://your-canvas-instance.com/api/v1');
+Config::setBaseUrl('https://your-canvas-instance.com');
 Config::setAccountId(1); // Your Canvas account ID
+```
+
+#### Automatic Middleware Protection
+```php
+// No configuration needed - retry and rate limiting work automatically!
+$course = Course::find(123); // Protected against failures and rate limits
 ```
 
 #### Environment-Based Configuration
@@ -51,10 +60,18 @@ Config::autoDetect(); // Automatically loads from environment
 Config::setContext('production');
 Config::setApiKey('prod-api-key');
 Config::setBaseUrl('https://prod.instructure.com');
+Config::setMiddleware([
+    'retry' => ['max_attempts' => 3],
+    'rate_limit' => ['wait_on_limit' => true]
+]);
 
 Config::setContext('staging');
 Config::setApiKey('staging-api-key');  
 Config::setBaseUrl('https://staging.instructure.com');
+Config::setMiddleware([
+    'retry' => ['max_attempts' => 5],
+    'rate_limit' => ['enabled' => false]
+]);
 
 // Switch between contexts
 Config::setContext('production');
@@ -63,7 +80,7 @@ $course = Course::find(123); // Uses production config
 
 ### Basic Usage
 ```php
-use CanvasLmsKit\Api\Courses\Course;
+use CanvasLMS\Api\Courses\Course;
 
 // Create a course
 $course = Course::create([
@@ -79,33 +96,44 @@ $course->name = 'Advanced PHP';
 $course->save();
 ```
 
-## Minimum Viable Product (MVP) Resources
+## Supported Canvas APIs
 
-The package provides PHP classes for managing these Canvas LMS resources:
+The SDK currently supports **17 Canvas API resources**:
 
-### ✅ **Completed Resources (7/10)**
+### Core Course Management
+- **Courses** - Full CRUD operations
+- **Modules** - Content organization
+- **Module Items** - Individual content items
+- **Sections** - Course sections
+- **Tabs** - Course navigation
+- **Pages** - Wiki pages
 
-1. **Courses** - Course creation and management
-2. **Modules** - Course content organization  
-3. **Module Items** - Individual content items within modules
-4. **Users** - User management and enrollment
-5. **Assignments** - Assignment handling and grading
-6. **Tabs** - Course navigation tabs
-7. **Quizzes** - Quiz creation and management
+### User & Enrollment
+- **Users** - User management
+- **Enrollments** - Course enrollments
 
-### 📋 **Planned Resources (3/10)**
+### Assessment & Grading
+- **Assignments** - Assignment management
+- **Quizzes** - Quiz creation
+- **Quiz Submissions** - Student attempts
+- **Submissions** - Assignment submissions
+- **Submission Comments** - Feedback
 
-8. **Admins** - Administrative user management
-9. **Pages** - Course content pages
-10. **Roles** - User role management
+### Content & Tools
+- **Discussion Topics** - Discussions
+- **Files** - File uploads
+- **External Tools** - LTI integrations
+- **Module Assignment Overrides** - Custom dates
 
 ## Key Links
 - **Repository:** https://github.com/jjuanrivvera/canvas-lms-kit
-- **Documentation:** https://jjuanrivvera.github.io/canvas-lms-kit/
-- **Project Board:** [GitHub Projects](https://github.com/jjuanrivvera/canvas-lms-kit/projects)
+- **API Documentation:** https://jjuanrivvera.github.io/canvas-lms-kit/
+- **Wiki Documentation:** https://github.com/jjuanrivvera/canvas-lms-kit/wiki
+- **Issue Tracker:** [GitHub Issues](https://github.com/jjuanrivvera/canvas-lms-kit/issues)
 
 ## Navigation
 - [Implementation Examples](Implementation-Examples)
 - [MVP Progress Tracking](MVP-Progress-Tracking)
 - [Contributing Guidelines](Contributing-Guidelines)
 - [Architecture Overview](Architecture-Overview)
+- [Middleware Configuration](Middleware-Configuration)

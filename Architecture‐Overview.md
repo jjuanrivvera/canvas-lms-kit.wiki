@@ -140,12 +140,19 @@ Config::autoDetect('production');
 - **Validation**: Built-in configuration validation with detailed error messages
 - **Debugging**: Safe configuration debugging with sensitive data masking
 - **Environment Integration**: Seamless environment variable integration
+- **Middleware Configuration**: Per-context middleware settings
 
 ### 2. HTTP Layer
 ```
 📁 src/Http/
 ├── HttpClient.php
 ├── HttpClientInterface.php
+├── Middleware/
+│   ├── MiddlewareInterface.php
+│   ├── AbstractMiddleware.php
+│   ├── RetryMiddleware.php
+│   ├── RateLimitMiddleware.php
+│   └── LoggingMiddleware.php
 └── Exceptions/
     ├── HttpException.php
     └── CanvasApiException.php
@@ -156,6 +163,55 @@ Config::autoDetect('production');
 - Request/response handling
 - Error response processing
 - PSR-3 logging integration
+- Automatic retry with exponential backoff
+- Canvas API rate limit handling
+- Request/response logging
+
+#### Middleware System
+
+The SDK includes a powerful middleware system that provides automatic protection:
+
+##### Default Middleware (Zero Configuration)
+```php
+// Automatic retry and rate limiting - no configuration needed!
+$course = Course::find(123); // Protected by default
+```
+
+##### Configurable Middleware
+```php
+// Global middleware configuration
+Config::setMiddleware([
+    'retry' => [
+        'max_attempts' => 5,
+        'delay' => 2000,
+        'multiplier' => 2,
+        'jitter' => true,
+    ],
+    'rate_limit' => [
+        'bucket_size' => 3000,
+        'leak_rate' => 50,
+        'wait_on_limit' => true,
+        'max_wait_time' => 60,
+    ],
+    'logging' => [
+        'enabled' => true,
+        'log_level' => 'debug',
+    ],
+]);
+
+// Per-context middleware
+Config::setContext('production');
+Config::setMiddleware([
+    'retry' => ['max_attempts' => 3],
+    'rate_limit' => ['wait_on_limit' => true],
+]);
+```
+
+##### Middleware Architecture
+- **RetryMiddleware**: Handles transient failures with exponential backoff
+- **RateLimitMiddleware**: Implements Canvas's leaky bucket algorithm
+- **LoggingMiddleware**: PSR-3 compliant request/response logging
+- **Custom Middleware**: Extensible via MiddlewareInterface
 
 ### 3. API Layer
 ```
@@ -165,6 +221,16 @@ Config::autoDetect('production');
 ├── Users/User.php
 ├── Modules/Module.php
 ├── Assignments/Assignment.php
+├── Quizzes/Quiz.php
+├── Sections/Section.php
+├── Enrollments/Enrollment.php
+├── DiscussionTopics/DiscussionTopic.php
+├── ExternalTools/ExternalTool.php
+├── Files/File.php
+├── Pages/Page.php
+├── Submissions/Submission.php
+├── SubmissionComments/SubmissionComment.php
+├── QuizSubmissions/QuizSubmission.php
 └── Tabs/Tab.php
 ```
 
@@ -173,6 +239,7 @@ Config::autoDetect('production');
 - CRUD operations
 - Business logic
 - API endpoint mapping
+- Pagination support
 
 ### 4. DTO Layer
 ```
@@ -193,7 +260,37 @@ Config::autoDetect('production');
 - Type safety enforcement
 - Reusable data structures
 
-### 5. Exception Layer
+### 5. Pagination Layer
+```
+📁 src/Pagination/
+├── PaginatedResponse.php
+├── PaginationResult.php
+└── LinkHeaderParser.php
+```
+
+**Responsibility**: Handling paginated API responses
+- RFC 5988 Link header parsing
+- Automatic page fetching
+- Memory-efficient iteration
+- Total count tracking
+
+#### Pagination Usage
+```php
+// Get paginated results
+$paginatedCourses = Course::fetchAllPaginated(['per_page' => 50]);
+
+// Access current page data
+$currentPageCourses = $paginatedCourses->getData();
+
+// Check pagination info
+$hasMore = $paginatedCourses->hasNextPage();
+$totalCount = $paginatedCourses->getTotalCount();
+
+// Fetch all pages automatically
+$allCourses = Course::fetchAllPages(); // Memory efficient
+```
+
+### 6. Exception Layer
 ```
 📁 src/Exceptions/
 ├── CanvasApiException.php
