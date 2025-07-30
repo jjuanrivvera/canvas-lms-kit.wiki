@@ -1,10 +1,12 @@
 # MVP Progress Tracking
 
-This page tracks the implementation status of the core Canvas LMS resources that form our Minimum Viable Product.
+This page tracks the implementation status of the Canvas LMS resources that have been implemented in the SDK.
 
-## Core Resources Implementation Status
+## Implementation Status Overview
 
-### ✅ Completed Resources (11/13)
+### ✅ Completed Resources (17 APIs)
+
+#### Core Course Management
 
 - [x] **Courses** 
   - ✅ Full CRUD operations (Create, Read, Update, Delete)
@@ -13,7 +15,6 @@ This page tracks the implementation status of the core Canvas LMS resources that
   - ✅ Comprehensive test coverage
   - ✅ PSR-12 compliant
   - ✅ PHPStan level 6 validated
-  - ✅ **Enrollment relationships** - `$course->enrollments()` method alias
   - 📁 Location: `src/Api/Courses/Course.php`
 
 - [x] **Modules**
@@ -25,15 +26,55 @@ This page tracks the implementation status of the core Canvas LMS resources that
   - ✅ Test coverage complete
   - 📁 Location: `src/Api/Modules/Module.php`
 
+- [x] **Module Items**
+  - ✅ Full CRUD operations with dual dependency pattern
+  - ✅ All Canvas item types support (File, Page, Assignment, Quiz, etc.)
+  - ✅ Canvas-specific operations (markAsRead, markAsDone)
+  - ✅ Completion requirements handling
+  - ✅ External tool and iframe configuration
+  - ✅ Active Record pattern implementation
+  - 📁 Location: `src/Api/Modules/ModuleItem.php`
+
+- [x] **Module Assignment Overrides**
+  - ✅ Assignment override management for modules
+  - ✅ Date and availability customization
+  - ✅ Active Record pattern implementation
+  - 📁 Location: `src/Api/Modules/ModuleAssignmentOverride.php`
+
+- [x] **Sections**
+  - ✅ Full CRUD operations
+  - ✅ Course section management
+  - ✅ Enrollment by section support
+  - ✅ Active Record pattern implementation
+  - 📁 Location: `src/Api/Sections/Section.php`
+
+- [x] **Tabs**
+  - ✅ Full CRUD operations
+  - ✅ Course navigation management
+  - ✅ Tab visibility controls
+  - ✅ Position ordering
+  - ✅ Active Record pattern implementation
+  - 📁 Location: `src/Api/Tabs/Tab.php`
+
+#### User Management
+
 - [x] **Users**
   - ✅ Full CRUD operations
-  - ✅ Enrollment management
   - ✅ Profile management
   - ✅ Active Record pattern implementation
   - ✅ Data Transfer Objects
   - ✅ Authentication handling
-  - ✅ **Enrollment relationships** - `$user->enrollments()` method alias
   - 📁 Location: `src/Api/Users/User.php`
+
+- [x] **Enrollments**
+  - ✅ Full CRUD operations for enrollment management
+  - ✅ User-Course relationship management
+  - ✅ Role and permission handling
+  - ✅ Active Record pattern implementation
+  - ✅ Comprehensive DTOs (CreateEnrollmentDTO, UpdateEnrollmentDTO)
+  - 📁 Location: `src/Api/Enrollments/Enrollment.php`
+
+#### Assessment & Grading
 
 - [x] **Assignments**
   - ✅ Full CRUD operations
@@ -44,15 +85,6 @@ This page tracks the implementation status of the core Canvas LMS resources that
   - ✅ Comprehensive DTOs
   - 📁 Location: `src/Api/Assignments/Assignment.php`
 
-- [x] **Tabs**
-  - ✅ Full CRUD operations
-  - ✅ Course navigation management
-  - ✅ Tab visibility controls
-  - ✅ Position ordering
-  - ✅ Active Record pattern implementation
-  - ✅ Test coverage complete
-  - 📁 Location: `src/Api/Tabs/Tab.php`
-
 - [x] **Quizzes**
   - ✅ Full CRUD operations
   - ✅ Quiz publishing and management
@@ -60,19 +92,7 @@ This page tracks the implementation status of the core Canvas LMS resources that
   - ✅ Advanced quiz features (time limits, attempts, etc.)
   - ✅ Active Record pattern implementation
   - ✅ Comprehensive DTOs (Create/Update)
-  - ✅ Security validation and XSS protection
   - 📁 Location: `src/Api/Quizzes/Quiz.php`
-
-- [x] **Module Items**
-  - ✅ Full CRUD operations with dual dependency pattern
-  - ✅ All Canvas item types support (File, Page, Assignment, Quiz, etc.)
-  - ✅ Canvas-specific operations (markAsRead, markAsDone)
-  - ✅ Completion requirements handling
-  - ✅ External tool and iframe configuration
-  - ✅ Active Record pattern implementation
-  - ✅ Comprehensive DTOs with validation
-  - ✅ Security enhancements (URL validation, type validation)
-  - 📁 Location: `src/Api/Modules/ModuleItem.php`
 
 - [x] **Quiz Submissions**
   - ✅ Full CRUD operations for quiz submission management
@@ -80,33 +100,7 @@ This page tracks the implementation status of the core Canvas LMS resources that
   - ✅ Attempt tracking and validation
   - ✅ Auto-submission and time limit handling
   - ✅ Active Record pattern implementation
-  - ✅ Comprehensive DTOs (Create/Update)
-  - ✅ Integration with Quiz API
-  - 📁 Location: `src/Api/Quizzes/QuizSubmission.php`
-
-- [x] **Enrollments (Relationships)**
-  - ✅ Full CRUD operations for enrollment management
-  - ✅ **Explicit relationship methods** - `$enrollment->user()` and `$enrollment->course()`
-  - ✅ **Method aliases** - `$user->enrollments()` and `$course->enrollments()`
-  - ✅ **Enhanced error context** - Structured exception messages with relationship context
-  - ✅ **DateTime consistency** - Unified DateTime object handling across DTOs and models
-  - ✅ **Type safety** - Consistent int/DateTime types throughout the relationship system
-  - ✅ Active Record pattern implementation
-  - ✅ Comprehensive DTOs (CreateEnrollmentDTO, UpdateEnrollmentDTO)
-  - ✅ Comprehensive test coverage with relationship scenarios
-  - 📁 Location: `src/Api/Enrollments/Enrollment.php`
-
-- [x] **Discussion Topics**
-  - ✅ Full CRUD operations
-  - ✅ Canvas-specific features (lock/unlock, pin/unpin)
-  - ✅ Graded discussion support with Assignment integration
-  - ✅ Discussion types (threaded, side_comment, flat)
-  - ✅ Active Record pattern implementation
-  - ✅ Comprehensive DTOs (CreateDiscussionTopicDTO, UpdateDiscussionTopicDTO)
-  - ✅ Anonymous discussion support
-  - ✅ Podcast and attachment handling
-  - ✅ Section-specific discussions
-  - 📁 Location: `src/Api/DiscussionTopics/DiscussionTopic.php`
+  - 📁 Location: `src/Api/QuizSubmissions/QuizSubmission.php`
 
 - [x] **Submissions**
   - ✅ Assignment submission handling
@@ -116,6 +110,32 @@ This page tracks the implementation status of the core Canvas LMS resources that
   - ✅ Integration with Assignment API
   - 📁 Location: `src/Api/Submissions/Submission.php`
 
+- [x] **Submission Comments**
+  - ✅ Comment management for submissions
+  - ✅ Teacher feedback handling
+  - ✅ Media comment support
+  - ✅ Active Record pattern implementation
+  - 📁 Location: `src/Api/SubmissionComments/SubmissionComment.php`
+
+#### Content & Communication
+
+- [x] **Pages**
+  - ✅ Full CRUD operations
+  - ✅ Course content page management
+  - ✅ HTML content handling
+  - ✅ Page publishing controls
+  - ✅ Active Record pattern implementation
+  - 📁 Location: `src/Api/Pages/Page.php`
+
+- [x] **Discussion Topics**
+  - ✅ Full CRUD operations
+  - ✅ Canvas-specific features (lock/unlock, pin/unpin)
+  - ✅ Graded discussion support with Assignment integration
+  - ✅ Discussion types (threaded, side_comment, flat)
+  - ✅ Active Record pattern implementation
+  - ✅ Anonymous discussion support
+  - 📁 Location: `src/Api/DiscussionTopics/DiscussionTopic.php`
+
 - [x] **Files**
   - ✅ File upload and management
   - ✅ Canvas 3-step upload process
@@ -123,51 +143,18 @@ This page tracks the implementation status of the core Canvas LMS resources that
   - ✅ Active Record pattern implementation
   - 📁 Location: `src/Api/Files/File.php`
 
-### 📋 Planned Resources (2/13)
+#### External Integrations
 
-- [ ] **Admins**
-  - 🎯 Administrative user management
-  - 🎯 Account-level permissions
-  - 🎯 Role assignment capabilities
-  - 📅 Target: Q1 2024
-  - 📁 Planned location: `src/Api/Admins/Admin.php`
-
-- [ ] **Pages**
-  - 🎯 Course content page management
-  - 🎯 HTML content handling
-  - 🎯 Page publishing controls
-  - 🎯 Revision history tracking
-  - 📅 Target: Q2 2024
-  - 📁 Planned location: `src/Api/Pages/Page.php`
-
-
-- [ ] **Pages**
-  - 🎯 Course content page management
-  - 🎯 HTML content handling
-  - 🎯 Page publishing controls
-  - 🎯 Revision history tracking
-  - 📅 Target: Q2 2024
-  - 📁 Planned location: `src/Api/Pages/Page.php`
-
-- [ ] **Roles**
-  - 🎯 User role management
-  - 🎯 Permission matrix handling
-  - 🎯 Custom role creation
-  - 🎯 Role assignment to users
-  - 📅 Target: Q2 2024
-  - 📁 Planned location: `src/Api/Roles/Role.php`
-
-- [ ] **Submissions**
-  - 🎯 Assignment submission handling
-  - 🎯 File upload management
-  - 🎯 Grading workflow integration
-  - 🎯 Feedback and comments system
-  - 📅 Target: Q2 2024
-  - 📁 Planned location: `src/Api/Submissions/Submission.php`
+- [x] **External Tools**
+  - ✅ LTI (Learning Tools Interoperability) integration
+  - ✅ External tool configuration
+  - ✅ Course and account level tools
+  - ✅ Active Record pattern implementation
+  - 📁 Location: `src/Api/ExternalTools/ExternalTool.php`
 
 ## Implementation Standards
 
-Each resource must meet these criteria before being marked as complete:
+Each resource meets these criteria:
 
 ### ✅ Required Features
 - **Active Record Pattern**: Both static methods (`create()`, `find()`, `fetchAll()`, `update()`, `delete()`) and instance methods (`save()`, `delete()`)
@@ -183,28 +170,34 @@ Each resource must meet these criteria before being marked as complete:
 - **Documentation**: PHPDoc comments for all public methods
 - **Test Coverage**: Comprehensive PHPUnit test suite
 
-## Progress Summary
+## Additional Features
 
-| Status | Count | Percentage |
-|--------|-------|------------|
-| ✅ Completed | 11 | 85% |
-| 🚧 In Development | 0 | 0% |
-| 📋 Planned | 2 | 15% |
-| **Total** | **13** | **100%** |
+### 🛡️ HTTP Middleware System
+- **Retry Middleware**: Automatic retry with exponential backoff
+- **Rate Limit Middleware**: Canvas API rate limit handling
+- **Logging Middleware**: PSR-3 compliant request/response logging
 
-## Next Steps
+### 📄 Pagination Support
+- RFC 5988 Link header parsing
+- Automatic page fetching
+- Memory-efficient iteration
 
-### Immediate Priorities (Q1 2024)
-1. **Admins** - Start with basic admin user management
-2. **Pages** - Course content management system
+### 🔧 Configuration Management
+- Multi-tenant support with contexts
+- Environment variable auto-detection
+- Validation and debugging tools
 
-### Future Considerations
-Additional resources that may be added based on community needs:
+## Future Considerations
+
+Additional Canvas APIs that may be added based on community needs:
+- **Admins** - Administrative user management
 - **Roles** - Permission system integration
-- **Sections** - Course section management
-- **Rubrics** - Grading rubric support
+- **Rubrics** - Assessment rubric support
 - **Groups** - Student group management
-- **External Tools** - LTI integration support
+- **Conferences** - BigBlueButton/Zoom integration
+- **Calendar Events** - Calendar and scheduling
+- **Gradebook** - Advanced gradebook features
+- **Analytics** - Course analytics and reporting
 
 ## Navigation
 - [← Implementation Examples](Implementation-Examples)
