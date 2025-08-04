@@ -14,7 +14,32 @@ The Canvas LMS PHP Package is built with these core principles:
 
 ## Core Design Patterns
 
-### 1. Active Record Pattern
+### 1. Account-as-Default Convention
+
+For resources that exist in multiple contexts (Account, Course, Group, User), Canvas LMS Kit follows a consistent pattern:
+
+```php
+// Direct API calls default to Account context
+$groups = Group::fetchAll();  // Uses Config::getAccountId()
+$rubrics = Rubric::fetchAll(); // Account-level rubrics
+$migrations = ContentMigration::fetchAll(); // Account migrations
+
+// Context-specific access via instance methods
+$course = Course::find(123);
+$courseGroups = $course->getGroups();  // Course-specific groups
+$courseRubrics = $course->getRubrics(); // Course-specific rubrics
+
+$user = User::find(456);
+$userGroups = $user->groups(); // User's groups
+```
+
+**Key Benefits:**
+- Consistency across all multi-context resources
+- Respects Canvas LMS hierarchy (Account as parent)
+- Clean separation of concerns
+- Each context class manages its own resources
+
+### 2. Active Record Pattern
 
 Each Canvas resource is represented as an Active Record class that combines data and behavior:
 
@@ -38,7 +63,7 @@ $course->setName($name)   // Property setters
 - Encapsulates both data and behavior
 - Reduces boilerplate code for developers
 
-### 2. Data Transfer Objects (DTOs)
+### 3. Data Transfer Objects (DTOs)
 
 Separate DTOs handle API request formatting and validation:
 
@@ -63,7 +88,7 @@ class CreateCourseDTO extends AbstractBaseDto
 - Input validation and transformation
 - Reusable across different API endpoints
 
-### 3. Dependency Injection
+### 4. Dependency Injection
 
 HTTP client and logger dependencies are injected for flexibility:
 

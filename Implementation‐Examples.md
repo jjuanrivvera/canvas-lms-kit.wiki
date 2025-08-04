@@ -2243,6 +2243,399 @@ class BatchDiscussionManager
 }
 ```
 
+## Multi-Context Resources and Account-as-Default
+
+Canvas LMS Kit uses the **Account-as-Default** convention for resources that exist in multiple contexts. This provides consistency and clarity when working with Canvas resources.
+
+### Understanding the Pattern
+
+```php
+// Direct API calls use Account context (Config::getAccountId())
+$resource = ResourceClass::fetchAll();
+
+// Context-specific access via instance methods
+$course = Course::find(123);
+$resource = $course->getResources();
+```
+
+### Quick Reference
+
+| Resource | Direct API (Account) | Course Context | Group Context | User Context |
+|----------|---------------------|----------------|---------------|--------------|
+| Groups | `Group::fetchAll()` | `$course->getGroups()` | N/A | `$user->groups()` |
+| Content Migrations | `ContentMigration::fetchAll()` | `$course->contentMigrations()` | `$group->contentMigrations()` | `$user->contentMigrations()` |
+| Rubrics | `Rubric::fetchAll()` | `$course->getRubrics()` | N/A | N/A |
+| External Tools | `ExternalTool::fetchAll()` | `$course->getExternalTools()` | N/A | N/A |
+| Calendar Events | `CalendarEvent::fetchAll()` | `$course->getCalendarEvents()` | N/A | `$user->getCalendarEvents()` |
+| Files | `File::fetchAll()` | `$course->getFiles()` | `$group->getFiles()` | `$user->getFiles()` |
+
+### Example: Working with Groups
+
+```php
+use CanvasLMS\Api\Groups\Group;
+use CanvasLMS\Api\Courses\Course;
+use CanvasLMS\Api\Users\User;
+use CanvasLMS\Config;
+
+// Configure your account
+Config::setAccountId(1);
+
+// Account context - gets all groups in the account
+$accountGroups = Group::fetchAll();
+echo "Total groups in account: " . count($accountGroups);
+
+// Course context - gets groups in a specific course
+$course = Course::find(123);
+$courseGroups = $course->getGroups();
+echo "Groups in course: " . count($courseGroups);
+
+// User context - gets groups for a specific user
+$user = User::find(456);
+$userGroups = $user->groups();
+echo "User's groups: " . count($userGroups);
+
+// Self pattern for current user
+$currentUser = User::self();
+$myGroups = $currentUser->groups();
+echo "My groups: " . count($myGroups);
+```
+
 ## Navigation
 - [← Back to Home](Home)
 - [MVP Progress Tracking →](MVP-Progress-Tracking)
+
+## Groups API Usage Examples
+
+The Groups API provides comprehensive support for student collaboration, group projects, and team-based learning in Canvas.
+
+### Basic Group Operations
+
+#### Creating and Managing Groups
+```php
+use CanvasLMS\Api\Groups\Group;
+use CanvasLMS\Api\GroupCategories\GroupCategory;
+
+// Create a group in your account
+$group = Group::create([
+    'name' => 'Project Team Alpha',
+    'description' => 'Working on the final project',
+    'is_public' => false,
+    'join_level' => 'invitation_only',
+    'storage_quota_mb' => 100
+]);
+
+// Update group settings
+$group->setName('Team Alpha - Updated');
+$group->setJoinLevel('parent_context_request');
+$group->save();
+
+// Find a group
+$group = Group::find(123);
+echo "Group: " . $group->getName();
+echo "Members: " . $group->getMembersCount();
+```
+
+#### Group Membership Management
+```php
+use CanvasLMS\Api\Groups\GroupMembership;
+
+// Add a member to the group
+$membership = $group->createMembership([
+    'user_id' => 456,
+    'workflow_state' => 'accepted'
+]);
+
+// List group members
+$members = $group->members();
+foreach ($members as $member) {
+    echo $member->getName() . " (" . $member->getEmail() . ")
+";
+}
+
+// Invite users by email
+$group->invite(['student1@example.com', 'student2@example.com']);
+
+// Remove a member
+$group->removeUser(456);
+```
+
+### Group Categories
+
+```php
+// Create a group category for organizing groups
+$category = GroupCategory::create([
+    'name' => 'Project Groups',
+    'self_signup' => 'enabled',
+    'group_limit' => 5,
+    'auto_leader' => 'first'
+]);
+
+// Assign unassigned students to groups
+$progressUrl = $category->assignUnassignedMembers();
+
+// Get groups in category
+$groups = $category->groups();
+foreach ($groups as $group) {
+    echo $group->getName() . ": " . $group->getMembersCount() . " members
+";
+}
+```
+
+### Advanced Group Features
+
+#### Group Activity and Permissions
+```php
+// Get group activity stream
+$activities = $group->activityStream();
+foreach ($activities as $activity) {
+    echo $activity['title'] . " - " . $activity['created_at'] . "
+";
+}
+
+// Check permissions
+$permissions = $group->permissions(['create_discussion_topic', 'create_announcement']);
+if ($permissions['create_discussion_topic']) {
+    echo "User can create discussions in this group";
+}
+```
+
+## Content Migrations Usage Examples
+
+Content Migrations API enables importing and exporting course content, supporting various formats including Common Cartridge, QTI packages, and course copying.
+
+### Basic Content Migration
+
+#### Course Copying
+```php
+use CanvasLMS\Api\Courses\Course;
+use CanvasLMS\Api\ContentMigrations\ContentMigration;
+
+// Copy entire course
+$targetCourse = Course::find(456);
+$migration = $targetCourse->copyContentFrom(123);
+
+// Copy with exclusions
+$migration = $targetCourse->copyContentFrom(123, [
+    'except' => ['announcements', 'calendar_events']
+]);
+
+// Selective copy
+$migration = $targetCourse->selectiveCopyFrom(123, [
+    'assignments' => [1, 2, 3],
+    'quizzes' => ['quiz-1', 'quiz-2'],
+    'modules' => [10, 11],
+    'discussion_topics' => [5, 6]
+]);
+```
+
+#### File Imports
+```php
+// Import Common Cartridge
+$migration = $course->importCommonCartridge('/path/to/course.imscc', [
+    'adjust_dates' => [
+        'enabled' => true,
+        'operation' => 'shift_dates'
+    ]
+]);
+
+// Import ZIP file
+$migration = $course->importZipFile('/path/to/content.zip');
+
+// Groups and Users can also import content
+$group = Group::find(789);
+$migration = $group->importCommonCartridge('/path/to/group-content.imscc');
+```
+
+### Date Shifting
+
+```php
+// Copy course with date adjustment
+$migration = $course->copyWithDateShift(123, '2024-01-01', '2025-01-01', [
+    'shift_dates' => true,
+    'old_start_date' => '2024-01-01',
+    'new_start_date' => '2025-01-01',
+    'old_end_date' => '2024-05-31',
+    'new_end_date' => '2025-05-31'
+]);
+```
+
+### Migration Progress Tracking
+
+```php
+// Track migration progress
+while (\!$migration->isCompleted()) {
+    $progress = $migration->getProgress();
+    echo sprintf(
+        "Migration %s: %d%% complete
+",
+        $progress->workflow_state,
+        $progress->completion ?? 0
+    );
+    
+    if ($migration->isFailed()) {
+        echo "Migration failed: " . $migration->getWorkflowState();
+        break;
+    }
+    
+    sleep(5);
+    $migration->refresh();
+}
+```
+
+### Handling Migration Issues
+
+```php
+use CanvasLMS\Api\ContentMigrations\MigrationIssue;
+
+// Get migration issues
+$issues = $migration->migrationIssues();
+
+foreach ($issues as $issue) {
+    echo "Issue: " . $issue->getDescription() . "
+";
+    echo "Type: " . $issue->getIssueType() . "
+";
+    echo "Severity: " . $issue->getWorkflowState() . "
+";
+    
+    if ($issue->getWorkflowState() === 'active' && $issue->getFixIssueHtmlUrl()) {
+        // Resolve the issue
+        $issue->resolve();
+    }
+}
+```
+
+### Advanced Migration Features
+
+#### Selective Import with Settings
+```php
+// Complex migration with detailed settings
+$migration = ContentMigration::create('courses', 456, [
+    'migration_type' => 'course_copy_importer',
+    'settings' => [
+        'source_course_id' => 123,
+        'import_quizzes' => true,
+        'import_assignments' => true,
+        'import_announcements' => false,
+        'import_calendar_events' => false,
+        'shift_dates' => true,
+        'old_start_date' => '2024-01-01',
+        'new_start_date' => '2025-01-01'
+    ],
+    'selective_import' => true,
+    'select' => [
+        'assignments' => [1, 2, 3],
+        'quizzes' => [4, 5, 6]
+    ]
+]);
+```
+
+#### Migration Manager Pattern
+```php
+class MigrationManager
+{
+    public function duplicateCourseForNewTerm(
+        int $sourceCourseId,
+        string $newCourseName,
+        DateTime $newStartDate
+    ): Course {
+        // Create new course
+        $newCourse = Course::create([
+            'name' => $newCourseName,
+            'course_code' => $this->generateCourseCode($newCourseName),
+            'start_at' => $newStartDate->format('c')
+        ]);
+        
+        // Calculate date shift
+        $sourceCourse = Course::find($sourceCourseId);
+        $oldStartDate = new DateTime($sourceCourse->getStartAt());
+        
+        // Copy with date shifting
+        $migration = $newCourse->copyWithDateShift(
+            $sourceCourseId,
+            $oldStartDate->format('Y-m-d'),
+            $newStartDate->format('Y-m-d')
+        );
+        
+        // Wait for completion
+        $migration->waitForCompletion([
+            'timeout' => 3600, // 1 hour
+            'interval' => 10   // Check every 10 seconds
+        ]);
+        
+        // Handle any issues
+        $this->handleMigrationIssues($migration);
+        
+        return $newCourse;
+    }
+    
+    private function handleMigrationIssues(ContentMigration $migration): void
+    {
+        $issues = $migration->migrationIssues();
+        
+        foreach ($issues as $issue) {
+            if ($issue->canBeResolved()) {
+                $issue->resolve();
+            } else {
+                // Log unresolvable issues
+                error_log("Migration issue: " . $issue->getDescription());
+            }
+        }
+    }
+}
+```
+
+## User Self Pattern Usage Examples
+
+The User API now supports Canvas's "self" pattern for endpoints that allow users to access their own data without knowing their user ID.
+
+### Using User::self()
+
+```php
+use CanvasLMS\Api\Users\User;
+
+// Get current user instance
+$currentUser = User::self();
+
+// These methods support the 'self' pattern
+$profile = $currentUser->getProfile();
+$activityStream = $currentUser->getActivityStream();
+$todoItems = $currentUser->getTodo();
+$upcomingEvents = $currentUser->getUpcomingEvents();
+$groups = $currentUser->groups();
+
+// Display current user's activity
+foreach ($activityStream as $activity) {
+    echo $activity['title'] . " - " . $activity['created_at'] . "
+";
+}
+
+// Get todo items
+foreach ($todoItems as $todo) {
+    echo "Due: " . $todo['assignment']['name'] . " by " . $todo['assignment']['due_at'] . "
+";
+}
+```
+
+### Self Pattern Limitations
+
+```php
+// Methods that DON'T support 'self' require a numeric ID
+$currentUser = User::self();
+
+// These will throw exceptions:
+try {
+    $enrollments = $currentUser->enrollments(); // Requires numeric ID
+} catch (CanvasApiException $e) {
+    echo "Error: User ID is required for enrollments";
+}
+
+// To use these methods, fetch the actual user first:
+$profile = $currentUser->getProfile();
+$userId = $profile['id'];
+
+// Now fetch the full user object
+$user = User::find($userId);
+$enrollments = $user->enrollments(); // Works\!
+$courses = $user->courses();         // Works\!
+```

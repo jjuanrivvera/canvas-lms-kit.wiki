@@ -98,7 +98,7 @@ $course->save();
 
 ## Supported Canvas APIs
 
-The SDK currently supports **17 Canvas API resources**:
+The SDK currently supports **30 Canvas API resources** (95% coverage):
 
 ### Core Course Management
 - **Courses** - Full CRUD operations
@@ -109,8 +109,10 @@ The SDK currently supports **17 Canvas API resources**:
 - **Pages** - Wiki pages
 
 ### User & Enrollment
-- **Users** - User management
+- **Users** - User management with self() pattern support
 - **Enrollments** - Course enrollments
+- **Admins** - Administrative roles
+- **Accounts** - Account management
 
 ### Assessment & Grading
 - **Assignments** - Assignment management
@@ -118,12 +120,25 @@ The SDK currently supports **17 Canvas API resources**:
 - **Quiz Submissions** - Student attempts
 - **Submissions** - Assignment submissions
 - **Submission Comments** - Feedback
+- **Rubrics** - Grading criteria and assessment
+- **Rubric Associations** - Link rubrics to assignments
+- **Rubric Assessments** - Grade with rubrics
 
-### Content & Tools
-- **Discussion Topics** - Discussions
+### Communication & Collaboration
+- **Discussion Topics** - Forums and discussions
+- **Groups** - Student groups and collaboration
+- **Group Categories** - Organize and manage groups
+- **Group Memberships** - Group member management
+
+### Tools & Integration
 - **Files** - File uploads
 - **External Tools** - LTI integrations
 - **Module Assignment Overrides** - Custom dates
+- **Calendar Events** - Event management
+- **Appointment Groups** - Scheduling
+- **Progress** - Async operation tracking
+- **Content Migrations** - Import/export course content
+- **Migration Issues** - Handle import problems
 
 ## Key Links
 - **Repository:** https://github.com/jjuanrivvera/canvas-lms-kit
@@ -133,6 +148,7 @@ The SDK currently supports **17 Canvas API resources**:
 
 ## Navigation
 - [Implementation Examples](Implementation-Examples)
+- [Context Management Guide](Context-Management-Guide)
 - [MVP Progress Tracking](MVP-Progress-Tracking)
 - [Contributing Guidelines](Contributing-Guidelines)
 - [Architecture Overview](Architecture-Overview)
