@@ -23,7 +23,7 @@
 
 ### Installation
 ```bash
-composer require jjuanrivvera/canvas-lms-kit
+composer require jjuanrivvera/canvas-lms-kit:^1.1
 ```
 
 ### Configuration
@@ -96,9 +96,9 @@ $course->name = 'Advanced PHP';
 $course->save();
 ```
 
-## Supported Canvas APIs
+## Supported Canvas APIs (v1.1.0)
 
-The SDK currently supports **30 Canvas API resources** (95% coverage):
+The SDK currently supports **37 Canvas API resources** (97% coverage):
 
 ### Core Course Management
 - **Courses** - Full CRUD operations
@@ -124,20 +124,28 @@ The SDK currently supports **30 Canvas API resources** (95% coverage):
 - **Rubric Associations** - Link rubrics to assignments
 - **Rubric Assessments** - Grade with rubrics
 
+### Learning Outcomes (New in v1.1.0)
+- **Outcomes** - Learning objectives and competencies
+- **Outcome Groups** - Hierarchical outcome organization
+- **Outcome Results** - Student mastery tracking
+- **Outcome Imports** - Bulk import from CSV
+
 ### Communication & Collaboration
 - **Discussion Topics** - Forums and discussions
-- **Groups** - Student groups and collaboration
+- **Groups** - Student groups and collaboration (Enhanced in v1.1.0)
 - **Group Categories** - Organize and manage groups
 - **Group Memberships** - Group member management
+- **Conferences** - Web conferencing integration (New in v1.1.0)
 
 ### Tools & Integration
 - **Files** - File uploads
 - **External Tools** - LTI integrations
+- **Feature Flags** - Toggle Canvas features (New in v1.1.0)
 - **Module Assignment Overrides** - Custom dates
 - **Calendar Events** - Event management
 - **Appointment Groups** - Scheduling
 - **Progress** - Async operation tracking
-- **Content Migrations** - Import/export course content
+- **Content Migrations** - Import/export course content (Enhanced in v1.1.0)
 - **Migration Issues** - Handle import problems
 
 ## Key Links

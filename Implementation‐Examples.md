@@ -135,14 +135,11 @@ if ($course) {
 
 ## Data Transfer Objects (DTOs)
 
-Use DTOs for complex data structures and validation:
+**Note:** The SDK internally uses DTOs for validation, but you can simply pass arrays to all methods. DTOs are optional for advanced use cases.
 
 ```php
-use CanvasLMS\Dto\Courses\CreateCourseDTO;
-use CanvasLMS\Dto\Assignments\CreateAssignmentDTO;
-
-// Create course with DTO
-$courseData = new CreateCourseDTO([
+// Recommended: Using arrays (simple and clean)
+$course = Course::create([
     'name' => 'Data Structures',
     'course_code' => 'CS201',
     'is_public' => false,
@@ -150,7 +147,17 @@ $courseData = new CreateCourseDTO([
     'default_view' => 'modules'
 ]);
 
-$course = Course::create($courseData->toArray());
+// Optional: Using DTOs explicitly (for advanced validation)
+use CanvasLMS\Dto\Courses\CreateCourseDTO;
+
+$courseData = new CreateCourseDTO([
+    'name' => 'Data Structures',
+    'course_code' => 'CS201',
+    'is_public' => false,
+    'course_format' => 'blended',
+    'default_view' => 'modules'
+]);
+$course = Course::create($courseData);
 ```
 
 ## Error Handling
@@ -616,7 +623,6 @@ ModuleItem API provides comprehensive support for managing individual content it
 use CanvasLMS\Api\Courses\Course;
 use CanvasLMS\Api\Modules\Module;
 use CanvasLMS\Api\Modules\ModuleItem;
-use CanvasLMS\Dto\Modules\CreateModuleItemDTO;
 
 // Set the required context
 $course = Course::find(123);
@@ -744,13 +750,10 @@ $item = ModuleItem::create([
 ]);
 ```
 
-#### Using DTOs for Complex Operations
+#### Complex Operations with Validation
 ```php
-use CanvasLMS\Dto\Modules\CreateModuleItemDTO;
-use CanvasLMS\Dto\Modules\UpdateModuleItemDTO;
-
-// Create with validation
-$createDto = new CreateModuleItemDTO([
+// Recommended: Using arrays directly
+$item = ModuleItem::create([
     'title' => 'Complex Assignment',
     'type' => 'Assignment',
     'content_id' => 999,
@@ -762,14 +765,33 @@ $createDto = new CreateModuleItemDTO([
     ]
 ]);
 
-$item = ModuleItem::create($createDto);
-
-// Update using DTO
-$updateDto = new UpdateModuleItemDTO([
+// Update module item
+ModuleItem::update($item->getId(), [
     'title' => 'Updated Assignment Title',
     'position' => 3
 ]);
 
+// Optional: Using DTOs for explicit validation
+use CanvasLMS\Dto\Modules\CreateModuleItemDTO;
+use CanvasLMS\Dto\Modules\UpdateModuleItemDTO;
+
+$createDto = new CreateModuleItemDTO([
+    'title' => 'Complex Assignment',
+    'type' => 'Assignment',
+    'content_id' => 999,
+    'position' => 5,
+    'indent' => 1,
+    'completion_requirement' => [
+        'type' => 'min_score',
+        'min_score' => 85
+    ]
+]);
+$item = ModuleItem::create($createDto);
+
+$updateDto = new UpdateModuleItemDTO([
+    'title' => 'Updated Assignment Title',
+    'position' => 3
+]);
 ModuleItem::update($item->getId(), $updateDto);
 ```
 
@@ -1174,10 +1196,8 @@ try {
 
 #### Creating Enrollments with Validation
 ```php
-use CanvasLMS\Dto\Enrollments\CreateEnrollmentDTO;
-
-// Create enrollment and immediately access relationships
-$enrollmentData = new CreateEnrollmentDTO([
+// Recommended: Using arrays directly
+$newEnrollment = Enrollment::create([
     'userId' => 789,
     'type' => Enrollment::TYPE_STUDENT,
     'enrollmentState' => Enrollment::STATE_ACTIVE,
@@ -1185,6 +1205,16 @@ $enrollmentData = new CreateEnrollmentDTO([
     'notify' => true
 ]);
 
+// Optional: Using DTOs for explicit validation
+use CanvasLMS\Dto\Enrollments\CreateEnrollmentDTO;
+
+$enrollmentData = new CreateEnrollmentDTO([
+    'userId' => 789,
+    'type' => Enrollment::TYPE_STUDENT,
+    'enrollmentState' => Enrollment::STATE_ACTIVE,
+    'courseSectionId' => 101,
+    'notify' => true
+]);
 $newEnrollment = Enrollment::create($enrollmentData);
 
 // Access related objects
@@ -1440,29 +1470,21 @@ foreach ($overrides as $override) {
 
 #### Bulk Updating Module Overrides
 ```php
+// Recommended: Using arrays directly
+$module->bulkUpdateOverrides([
+    ['course_section_id' => 123, 'title' => 'Section A Students'],
+    ['student_ids' => [456, 789, 101], 'title' => 'Special Group'],
+    ['group_id' => 321, 'title' => 'Advanced Students']
+]);
+
+// Optional: Using DTOs for structured building
 use CanvasLMS\Dto\Modules\BulkUpdateModuleAssignmentOverridesDTO;
 
-// Create a DTO for bulk updates
 $dto = new BulkUpdateModuleAssignmentOverridesDTO();
-
-// Add section override
 $dto->addSectionOverride(123, null, 'Section A Students');
-
-// Add student override
 $dto->addStudentOverride([456, 789, 101], null, 'Special Group');
-
-// Add group override (requires Differentiation Tags)
 $dto->addGroupOverride(321, null, 'Advanced Students');
-
-// Apply the overrides to the module
 $module->bulkUpdateOverrides($dto);
-
-// Or use array syntax
-$module->bulkUpdateOverrides([
-    ['course_section_id' => 123],
-    ['student_ids' => [456, 789], 'title' => 'Special Students'],
-    ['group_id' => 321]
-]);
 ```
 
 ### Advanced Module Override Features
@@ -1525,9 +1547,12 @@ if ($overrideToUpdate) {
 
 #### Clearing All Module Overrides
 ```php
-// Remove all overrides - module becomes available to all students
+// Recommended: Using empty array
 $module->bulkUpdateOverrides([]);
-// or
+
+// Optional: Using DTO method
+use CanvasLMS\Dto\Modules\BulkUpdateModuleAssignmentOverridesDTO;
+
 $dto = new BulkUpdateModuleAssignmentOverridesDTO();
 $dto->clearOverrides();
 $module->bulkUpdateOverrides($dto);
@@ -1745,7 +1770,6 @@ QuizSubmission API manages quiz attempts and submissions in Canvas. It requires 
 use CanvasLMS\Api\Courses\Course;
 use CanvasLMS\Api\Quizzes\Quiz;
 use CanvasLMS\Api\Quizzes\QuizSubmission;
-use CanvasLMS\Dto\Quizzes\CreateQuizSubmissionDTO;
 
 // Set the required context
 $course = Course::find(123);
@@ -1820,10 +1844,8 @@ echo "Kept Score: " . $completedSubmission->getKeptScore();
 
 #### Manual Scoring and Grading
 ```php
-use CanvasLMS\Dto\Quizzes\UpdateQuizSubmissionDTO;
-
-// Update submission with manual scoring
-$updateDto = new UpdateQuizSubmissionDTO([
+// Recommended: Using arrays directly
+$gradedSubmission = QuizSubmission::update(789, [
     'fudge_points' => 2.5,
     'quiz_submissions' => [
         [
@@ -1833,6 +1855,18 @@ $updateDto = new UpdateQuizSubmissionDTO([
     ]
 ]);
 
+// Optional: Using DTOs for explicit validation
+use CanvasLMS\Dto\Quizzes\UpdateQuizSubmissionDTO;
+
+$updateDto = new UpdateQuizSubmissionDTO([
+    'fudge_points' => 2.5,
+    'quiz_submissions' => [
+        [
+            'attempt' => 1,
+            'fudge_points' => 2.5
+        ]
+    ]
+]);
 $gradedSubmission = QuizSubmission::update(789, $updateDto);
 
 // Update multiple submissions at once
@@ -2004,7 +2038,6 @@ Discussion Topics API provides comprehensive support for creating and managing c
 ```php
 use CanvasLMS\Api\Courses\Course;
 use CanvasLMS\Api\DiscussionTopics\DiscussionTopic;
-use CanvasLMS\Dto\DiscussionTopics\CreateDiscussionTopicDTO;
 
 // Set course context
 $course = Course::find(123);
