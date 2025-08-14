@@ -230,6 +230,95 @@ public function importCourseContent(Course $course, string $filePath): ContentMi
 }
 ```
 
+## Course-Scoped Resources (Require Context)
+
+Some resources in Canvas are strictly course-scoped and require setting the course context before use:
+
+### Resources Requiring setCourse()
+
+These APIs require you to set the course context first:
+
+```php
+use CanvasLMS\Api\Pages\Page;
+use CanvasLMS\Api\Quizzes\Quiz;
+use CanvasLMS\Api\Modules\Module;
+use CanvasLMS\Api\DiscussionTopics\DiscussionTopic;
+use CanvasLMS\Api\Courses\Course;
+
+// Get your course
+$course = Course::find(123);
+
+// Set context for each API you want to use
+Page::setCourse($course);
+Quiz::setCourse($course);
+Module::setCourse($course);
+DiscussionTopic::setCourse($course);
+
+// Now you can use the APIs
+$pages = Page::fetchAll();
+$quizzes = Quiz::fetchAll();
+$modules = Module::fetchAll();
+$discussions = DiscussionTopic::fetchAll();
+```
+
+### Alternative: Use Course Instance Methods
+
+Instead of setting context, you can use course instance methods (preferred):
+
+```php
+$course = Course::find(123);
+
+// Preferred approach - no need to set context
+$pages = $course->pages();
+$quizzes = $course->quizzes();
+$modules = $course->modules();
+$discussions = $course->discussionTopics();
+```
+
+### Common Error and Solution
+
+```php
+// ❌ This will throw an exception
+Page::fetchAll();  // Error: Course context not set
+
+// ✅ Solution 1: Set course context first
+Page::setCourse($course);
+$pages = Page::fetchAll();
+
+// ✅ Solution 2: Use course instance method (preferred)
+$pages = $course->pages();
+```
+
+## Important Notes from QA Testing
+
+### 1. ModuleItem Namespace
+The correct namespace for ModuleItem is:
+```php
+use CanvasLMS\Api\Modules\ModuleItem;  // ✅ Correct
+// NOT: use CanvasLMS\Api\ModuleItems\ModuleItem;  // ❌ Wrong
+```
+
+### 2. Save Method Return Type
+Currently, the `save()` method returns an array instead of self. This is a known issue:
+```php
+// Current behavior (will be fixed)
+$course->name = 'Updated';
+$result = $course->save();  // Returns array
+
+// Workaround: Refetch after save
+$course->save();
+$course = Course::find($course->id);
+```
+
+### 3. User Self Pattern
+The User API supports a special self() pattern:
+```php
+$currentUser = User::self();
+$profile = $currentUser->getProfile();
+$activities = $currentUser->getActivityStream();
+$groups = $currentUser->groups();
+```
+
 ## Summary
 
 The Account-as-Default convention provides:
@@ -237,5 +326,6 @@ The Account-as-Default convention provides:
 - **Clarity**: Context is always explicit through the calling instance
 - **Flexibility**: Direct context access still available when needed
 - **Canvas alignment**: Follows Canvas LMS's natural hierarchy
+- **Course-scoped resources**: Require setCourse() or use course instance methods
 
 By following these patterns, your code will be more maintainable, intuitive, and aligned with Canvas LMS's architecture.
