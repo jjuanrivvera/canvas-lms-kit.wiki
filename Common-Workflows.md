@@ -127,7 +127,10 @@ $discussion = DiscussionTopic::create([
 
 // 9. Publish the course when ready
 $course->workflow_state = 'available';
-$course->save();
+$course->save(); // Returns the Course instance for method chaining
+
+// Example of fluent interface with save()
+$enrollments = $course->save()->enrollments(); // Save and get enrollments
 ```
 
 ## Assignment with Rubric
@@ -364,11 +367,11 @@ $module->completion_requirements = [
     ['id' => $assignmentItem->id, 'type' => 'min_score', 'min_score' => 70],
     ['id' => $quizItem->id, 'type' => 'must_submit']
 ];
-$module->save();
+$module->save(); // Returns the Module instance
 
 // 5. Publish the module when ready
 $module->published = true;
-$module->save();
+$module->save(); // Can chain methods: $module->save()->moduleItems();
 ```
 
 ## Content Migration
@@ -511,15 +514,15 @@ foreach ($enrollments as $enrollment) {
 // Deactivate a student (temporary removal)
 $enrollment = Enrollment::find($course->id, $enrollmentId);
 $enrollment->enrollment_state = 'inactive';
-$enrollment->save();
+$enrollment->save(); // Returns Enrollment instance
 
 // Reactivate the student
 $enrollment->enrollment_state = 'active';
-$enrollment->save();
+$enrollment->save(); // Fluent interface: $enrollment->save()->getUser();
 
 // Conclude enrollment (end of course)
 $enrollment->enrollment_state = 'completed';
-$enrollment->save();
+$enrollment->save(); // Method chaining enabled
 ```
 
 ## Quiz Creation and Publishing
@@ -617,7 +620,7 @@ $questionGroup = $quiz->createQuestionGroup([
 
 // 4. Publish the quiz
 $quiz->published = true;
-$quiz->save();
+$quiz->save(); // Returns Quiz instance for method chaining
 
 // 5. Get quiz statistics after students take it
 $statistics = $quiz->getStatistics();
@@ -758,7 +761,7 @@ $file->hidden = false;
 $file->locked = false;
 $file->unlock_at = '2025-02-01T00:00:00Z';
 $file->lock_at = '2025-05-15T23:59:59Z';
-$file->save();
+$file->save(); // Returns File instance, enables method chaining
 
 // 5. Get all files in a folder
 $lectureFiles = $lectureFolder->getFiles();
