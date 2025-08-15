@@ -2228,6 +2228,250 @@ class DiscussionAnalytics
 }
 ```
 
+## Conversations Usage Examples
+
+The Conversations API handles Canvas's internal messaging system. All conversations are user-scoped - they belong to the authenticated user making the API calls.
+
+### Basic Conversation Operations
+
+```php
+use CanvasLMS\Api\Conversations\Conversation;
+
+// List all conversations
+$conversations = Conversation::fetchAll();
+
+// Filter by scope
+$unread = Conversation::fetchAll(['scope' => 'unread']);
+$starred = Conversation::fetchAll(['scope' => 'starred']);
+
+// Get a specific conversation
+$conversation = Conversation::find(123);
+
+// Create a new conversation
+$conversation = Conversation::create([
+    'recipients' => ['user_123', 'user_456'],
+    'subject' => 'Project Discussion',
+    'body' => 'Let\'s discuss the upcoming project deadline.',
+    'group_conversation' => true
+]);
+
+// Send to course groups
+$announcement = Conversation::create([
+    'recipients' => ['course_789_students'],
+    'subject' => 'Assignment Reminder',
+    'body' => 'Don\'t forget to submit your assignments by Friday!',
+    'bulk_message' => true,
+    'context_code' => 'course_789'
+]);
+```
+
+### Managing Conversation State
+
+```php
+// Mark as read/unread
+$conversation->markAsRead();
+$conversation->markAsUnread();
+
+// Star/unstar conversations
+$conversation->star();
+$conversation->unstar();
+
+// Archive conversation
+$conversation->archive();
+
+// Update multiple properties at once
+$conversation->workflowState = 'archived';
+$conversation->starred = true;
+$conversation->save();
+```
+
+### Adding Messages and Recipients
+
+```php
+// Add a message to existing conversation
+$conversation->addMessage([
+    'body' => 'Thanks for your response!',
+    'attachment_ids' => [123, 124] // Attach files
+]);
+
+// Add message with media comment
+$conversation->addMessage([
+    'body' => 'Please review my video response.',
+    'media_comment_id' => 'abc123',
+    'media_comment_type' => 'video'
+]);
+
+// Add recipients to group conversation
+$conversation->addRecipients([
+    'recipients' => ['user_999', 'user_1000']
+]);
+
+// Remove messages from conversation
+$conversation->removeMessages([101, 102, 103]);
+```
+
+### Batch Operations
+
+```php
+// Update multiple conversations at once
+$conversationIds = [1, 2, 3, 4, 5];
+
+// Mark multiple as read
+Conversation::batchUpdate($conversationIds, ['event' => 'mark_as_read']);
+
+// Star multiple conversations
+Conversation::batchUpdate($conversationIds, ['event' => 'star']);
+
+// Archive multiple conversations
+Conversation::batchUpdate($conversationIds, ['event' => 'archive']);
+
+// Mark ALL conversations as read
+Conversation::markAllAsRead();
+
+// Get unread count
+$unreadCount = Conversation::getUnreadCount();
+echo "You have {$unreadCount} unread messages";
+
+// Check for running batch operations
+$batches = Conversation::getRunningBatches();
+foreach ($batches as $batch) {
+    echo "Batch {$batch['id']}: {$batch['progress']}% complete\n";
+}
+```
+
+### Working with Participants
+
+```php
+// Access participant information
+$conversation = Conversation::find(123);
+
+foreach ($conversation->participants as $participant) {
+    echo "Name: {$participant->name}\n";
+    echo "Full Name: {$participant->fullName}\n";
+    echo "User ID: {$participant->id}\n";
+    echo "Avatar: {$participant->avatarUrl}\n";
+}
+```
+
+### Advanced Conversation Patterns
+
+```php
+class ConversationManager
+{
+    /**
+     * Send announcement to multiple courses
+     */
+    public function sendCourseAnnouncement(array $courseIds, string $subject, string $body): array
+    {
+        $results = [];
+        
+        foreach ($courseIds as $courseId) {
+            $conversation = Conversation::create([
+                'recipients' => ["course_{$courseId}_students", "course_{$courseId}_teachers"],
+                'subject' => $subject,
+                'body' => $body,
+                'bulk_message' => true,
+                'context_code' => "course_{$courseId}"
+            ]);
+            
+            $results[$courseId] = $conversation;
+        }
+        
+        return $results;
+    }
+    
+    /**
+     * Clean up old archived conversations
+     */
+    public function cleanupArchivedConversations(int $daysOld = 90): void
+    {
+        $archived = Conversation::fetchAll(['scope' => 'archived']);
+        $cutoffDate = new DateTime("-{$daysOld} days");
+        $toDelete = [];
+        
+        foreach ($archived as $conversation) {
+            $lastMessageDate = new DateTime($conversation->lastMessageAt);
+            if ($lastMessageDate < $cutoffDate) {
+                $toDelete[] = $conversation->id;
+            }
+        }
+        
+        if (!empty($toDelete)) {
+            // Delete in batches of 50
+            foreach (array_chunk($toDelete, 50) as $batch) {
+                Conversation::batchUpdate($batch, ['event' => 'destroy']);
+            }
+        }
+    }
+    
+    /**
+     * Process unread conversations with auto-reply
+     */
+    public function processUnreadWithAutoReply(): void
+    {
+        $unread = Conversation::fetchAll(['scope' => 'unread']);
+        
+        foreach ($unread as $conversation) {
+            // Check if it needs auto-reply based on subject
+            if (str_contains($conversation->subject, '[Auto-Reply]')) {
+                continue; // Skip if already auto-replied
+            }
+            
+            if (str_contains($conversation->subject, 'Out of Office')) {
+                $conversation->addMessage([
+                    'body' => 'Thank you for your message. I am currently out of office and will respond when I return.'
+                ]);
+                $conversation->markAsRead();
+            }
+        }
+    }
+    
+    /**
+     * Forward important conversations to another user
+     */
+    public function forwardImportantConversations(string $toUserId): void
+    {
+        $starred = Conversation::fetchAll(['scope' => 'starred']);
+        
+        foreach ($starred as $conversation) {
+            // Create a new conversation with the forwarded content
+            Conversation::create([
+                'recipients' => [$toUserId],
+                'subject' => "FW: {$conversation->subject}",
+                'body' => "Forwarded conversation:\n\n{$conversation->lastMessage}",
+                'forwarded_message_ids' => [$conversation->id]
+            ]);
+        }
+    }
+}
+```
+
+### Conversation with File Attachments
+
+```php
+use CanvasLMS\Api\Files\File;
+
+// Upload file first
+$file = File::upload([
+    'file_path' => '/path/to/document.pdf',
+    'name' => 'Project Proposal.pdf'
+]);
+
+// Create conversation with attachment
+$conversation = Conversation::create([
+    'recipients' => ['user_123'],
+    'subject' => 'Project Proposal',
+    'body' => 'Please review the attached proposal.',
+    'attachment_ids' => [$file->id]
+]);
+
+// Add message with multiple attachments
+$conversation->addMessage([
+    'body' => 'Here are the additional documents.',
+    'attachment_ids' => [$file1->id, $file2->id, $file3->id]
+]);
+```
+
 #### Batch Discussion Operations
 ```php
 class BatchDiscussionManager

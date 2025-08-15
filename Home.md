@@ -96,9 +96,9 @@ $course->name = 'Advanced PHP';
 $course->save();
 ```
 
-## Supported Canvas APIs (v1.1.0)
+## Supported Canvas APIs
 
-The SDK currently supports **37 Canvas API resources** (97% coverage):
+The SDK currently supports **37 Canvas API resources**:
 
 ### Core Course Management
 - **Courses** - Full CRUD operations
@@ -124,7 +124,7 @@ The SDK currently supports **37 Canvas API resources** (97% coverage):
 - **Rubric Associations** - Link rubrics to assignments
 - **Rubric Assessments** - Grade with rubrics
 
-### Learning Outcomes (New in v1.1.0)
+### Learning Outcomes
 - **Outcomes** - Learning objectives and competencies
 - **Outcome Groups** - Hierarchical outcome organization
 - **Outcome Results** - Student mastery tracking
@@ -132,20 +132,21 @@ The SDK currently supports **37 Canvas API resources** (97% coverage):
 
 ### Communication & Collaboration
 - **Discussion Topics** - Forums and discussions
-- **Groups** - Student groups and collaboration (Enhanced in v1.1.0)
+- **Groups** - Student groups and collaboration
 - **Group Categories** - Organize and manage groups
 - **Group Memberships** - Group member management
-- **Conferences** - Web conferencing integration (New in v1.1.0)
+- **Conferences** - Web conferencing integration
+- **Conversations** - Internal messaging system
 
 ### Tools & Integration
 - **Files** - File uploads
 - **External Tools** - LTI integrations
-- **Feature Flags** - Toggle Canvas features (New in v1.1.0)
+- **Feature Flags** - Toggle Canvas features
 - **Module Assignment Overrides** - Custom dates
 - **Calendar Events** - Event management
 - **Appointment Groups** - Scheduling
 - **Progress** - Async operation tracking
-- **Content Migrations** - Import/export course content (Enhanced in v1.1.0)
+- **Content Migrations** - Import/export course content
 - **Migration Issues** - Handle import problems
 
 ## Key Links
@@ -157,7 +158,6 @@ The SDK currently supports **37 Canvas API resources** (97% coverage):
 ## Navigation
 - [Implementation Examples](Implementation-Examples)
 - [Context Management Guide](Context-Management-Guide)
-- [MVP Progress Tracking](MVP-Progress-Tracking)
 - [Contributing Guidelines](Contributing-Guidelines)
 - [Architecture Overview](Architecture-Overview)
 - [Middleware Configuration](Middleware-Configuration)
