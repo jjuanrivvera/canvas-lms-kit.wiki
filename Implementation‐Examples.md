@@ -72,14 +72,18 @@ if ($course) {
 
 #### Multiple Resources
 ```php
-// Get all courses
-$courses = Course::fetchAll();
+// Get first page of courses
+$courses = Course::get();
 
-// Get all users in a course
-$users = User::fetchAll(['course_id' => 123]);
+// Get ALL courses
+$allCourses = Course::all();
+
+// Get users in a course with pagination
+$users = User::get(['course_id' => 123]);     // First page
+$allUsers = User::all(['course_id' => 123]);  // All pages
 
 // Get assignments for a course
-$assignments = Assignment::fetchAll(['course_id' => 123]);
+$assignments = Assignment::get(['course_id' => 123]);
 ```
 
 ### Updating Resources

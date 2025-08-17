@@ -38,7 +38,8 @@ use CanvasLMS\Api\Groups\Group;
 use CanvasLMS\Api\Users\User;
 
 // Account context (default) - uses Config::getAccountId()
-$migrations = ContentMigration::fetchAll();
+$migrations = ContentMigration::get();     // First page
+$allMigrations = ContentMigration::all();  // All migrations
 $migration = ContentMigration::find(123);
 $newMigration = ContentMigration::createInAccount([
     'migration_type' => 'course_copy_importer',
@@ -83,7 +84,8 @@ use CanvasLMS\Api\Courses\Course;
 use CanvasLMS\Api\Users\User;
 
 // Account context (default) - uses Config::getAccountId()
-$groups = Group::fetchAll();
+$groups = Group::get();         // First page
+$allGroups = Group::all();      // All groups
 $group = Group::find(123);
 $newGroup = Group::create([
     'name' => 'Study Group Alpha',
@@ -114,7 +116,8 @@ use CanvasLMS\Api\Rubrics\Rubric;
 use CanvasLMS\Api\Courses\Course;
 
 // Account context (default) - uses Config::getAccountId()
-$rubrics = Rubric::fetchAll();
+$rubrics = Rubric::get();       // First page
+$allRubrics = Rubric::all();    // All rubrics
 $rubric = Rubric::find(123);
 $newRubric = Rubric::create([
     'title' => 'Essay Grading Rubric',
@@ -139,7 +142,8 @@ use CanvasLMS\Api\ExternalTools\ExternalTool;
 use CanvasLMS\Api\Courses\Course;
 
 // Account context (default) - uses Config::getAccountId()
-$tools = ExternalTool::fetchAll();
+$tools = ExternalTool::get();   // First page
+$allTools = ExternalTool::all(); // All tools
 $tool = ExternalTool::find(123);
 $newTool = ExternalTool::create([
     'name' => 'Campus LTI Tool',
@@ -205,8 +209,8 @@ $rubrics = Rubric::fetchByContext('courses', 123);
 
 ```php
 // ✅ Good: Account-level operations for admin tasks
-$allGroups = Group::fetchAll();  // All groups in the account
-$allRubrics = Rubric::fetchAll(); // All rubrics in the account
+$allGroups = Group::all();        // All groups in the account
+$allRubrics = Rubric::all();      // All rubrics in the account
 ```
 
 ### 3. Configure Account ID Early
@@ -255,10 +259,11 @@ Module::setCourse($course);
 DiscussionTopic::setCourse($course);
 
 // Now you can use the APIs
-$pages = Page::fetchAll();
-$quizzes = Quiz::fetchAll();
-$modules = Module::fetchAll();
-$discussions = DiscussionTopic::fetchAll();
+$pages = Page::get();            // First page
+$allPages = Page::all();         // All pages
+$quizzes = Quiz::get();          // First page
+$modules = Module::all();        // All modules
+$discussions = DiscussionTopic::get(); // First page
 ```
 
 ### Alternative: Use Course Instance Methods
@@ -279,11 +284,12 @@ $discussions = $course->discussionTopics();
 
 ```php
 // ❌ This will throw an exception
-Page::fetchAll();  // Error: Course context not set
+Page::get();  // Error: Course context not set
 
 // ✅ Solution 1: Set course context first
 Page::setCourse($course);
-$pages = Page::fetchAll();
+$pages = Page::get();     // First page
+$allPages = Page::all();  // All pages
 
 // ✅ Solution 2: Use course instance method (preferred)
 $pages = $course->pages();

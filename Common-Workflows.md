@@ -503,8 +503,8 @@ $instructorEnrollment = Enrollment::create([
     'enrollment_state' => 'active'
 ]);
 
-// 5. Get all enrollments for the course
-$enrollments = $course->enrollments(['state' => ['active']]);
+// 5. Get enrollments for the course
+$enrollments = $course->enrollments(['state' => ['active']]); // Uses relationship method
 
 foreach ($enrollments as $enrollment) {
     echo "User {$enrollment->user_id}: {$enrollment->type} - {$enrollment->enrollment_state}\n";
@@ -800,13 +800,11 @@ try {
 
 ### Batch Operations
 
-When working with multiple items, use pagination:
+When working with multiple items, use the simplified pagination API:
 
 ```php
-// Process all courses in batches
-$paginator = Course::fetchAllPaginated(['per_page' => 100]);
-
-foreach ($paginator as $page) {
-    foreach ($page as $course) {
-        // Process each course
-        processC
+// Get all courses efficiently (automatically handles pagination)
+$allCourses = Course::all();
+foreach ($allCourses as $course) {
+    // Process each course
+    processC

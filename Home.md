@@ -156,8 +156,11 @@ The SDK currently supports **37 Canvas API resources**:
 - **Issue Tracker:** [GitHub Issues](https://github.com/jjuanrivvera/canvas-lms-kit/issues)
 
 ## Navigation
+- [Pagination API Guide](Pagination-API-Guide) 🆕
 - [Implementation Examples](Implementation-Examples)
 - [Context Management Guide](Context-Management-Guide)
 - [Contributing Guidelines](Contributing-Guidelines)
 - [Architecture Overview](Architecture-Overview)
 - [Middleware Configuration](Middleware-Configuration)
+- [Common Workflows](Common-Workflows)
+- [OAuth 2.0 Authentication Guide](OAuth-2.0-Authentication-Guide)
