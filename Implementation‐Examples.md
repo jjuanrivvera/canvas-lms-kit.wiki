@@ -1,6 +1,6 @@
 # Implementation Examples
 
-This page demonstrates how to use the Canvas LMS PHP Package with practical examples following the Active Record pattern, including multi-tenant configuration scenarios.
+This page demonstrates how to use the Canvas LMS PHP Package with practical examples following the Active Record pattern, including multi-tenant configuration scenarios and comprehensive logging.
 
 ## Active Record Pattern
 
@@ -2920,3 +2920,440 @@ $user = User::find($userId);
 $enrollments = $user->enrollments(); // Works\!
 $courses = $user->courses();         // Works\!
 ```
+
+## Logging System Examples
+
+The Canvas LMS Kit includes comprehensive logging capabilities introduced in v1.3.0. Here are practical examples of implementing and using the logging system.
+
+### Basic Logger Setup
+
+#### Monolog Integration (Recommended)
+
+```php
+use Monolog\Logger;
+use Monolog\Handler\StreamHandler;
+use Monolog\Handler\RotatingFileHandler;
+use Monolog\Formatter\JsonFormatter;
+use CanvasLMS\Config;
+
+// Create a Monolog logger
+$logger = new Logger('canvas-lms-kit');
+
+// Add file handler with JSON formatting
+$fileHandler = new StreamHandler('logs/canvas-api.log', Logger::INFO);
+$fileHandler->setFormatter(new JsonFormatter());
+$logger->pushHandler($fileHandler);
+
+// Add rotating file handler for production
+$rotatingHandler = new RotatingFileHandler('logs/canvas-api.log', 7, Logger::INFO);
+$logger->pushHandler($rotatingHandler);
+
+// Configure Canvas SDK
+Config::setLogger($logger);
+
+// Now all API operations are automatically logged
+$course = Course::find(123); // This operation will be logged
+```
+
+#### Laravel Integration
+
+```php
+use Illuminate\Support\Facades\Log;
+use CanvasLMS\Config;
+
+// Use Laravel's default logger
+Config::setLogger(Log::getFacadeRoot());
+
+// Or use a specific channel
+Config::setLogger(Log::channel('canvas'));
+
+// Example: Course operations with Laravel logging
+$course = Course::create([
+    'name' => 'Laravel Integration Course',
+    'course_code' => 'LARAVEL101'
+]);
+// This will appear in your Laravel logs
+```
+
+#### Symfony Integration
+
+```php
+use Symfony\Component\HttpKernel\Log\Logger;
+use CanvasLMS\Config;
+
+// In a Symfony service
+class CanvasService
+{
+    public function __construct(LoggerInterface $logger)
+    {
+        Config::setLogger($logger);
+    }
+    
+    public function createCourse(array $data): Course
+    {
+        // This operation will be logged via Symfony's logger
+        return Course::create($data);
+    }
+}
+```
+
+### Production Logging Setup
+
+```php
+use Monolog\Logger;
+use Monolog\Handler\RotatingFileHandler;
+use Monolog\Handler\SlackWebhookHandler;
+use Monolog\Handler\NewRelicHandler;
+use Monolog\Formatter\JsonFormatter;
+use Monolog\Processor\IntrospectionProcessor;
+use Monolog\Processor\WebProcessor;
+
+// Create production logger with multiple handlers
+$logger = new Logger('canvas-production');
+
+// Rotating file handler
+$fileHandler = new RotatingFileHandler('logs/canvas-api.log', 30, Logger::INFO);
+$fileHandler->setFormatter(new JsonFormatter());
+$logger->pushHandler($fileHandler);
+
+// Slack notifications for errors
+$slackHandler = new SlackWebhookHandler(
+    'https://hooks.slack.com/your-webhook-url',
+    '#alerts',
+    'Canvas-Bot',
+    Logger::ERROR
+);
+$logger->pushHandler($slackHandler);
+
+// NewRelic integration
+$logger->pushHandler(new NewRelicHandler(Logger::WARNING));
+
+// Add context processors
+$logger->pushProcessor(new IntrospectionProcessor());
+$logger->pushProcessor(new WebProcessor());
+
+Config::setLogger($logger);
+
+// Configure enhanced middleware logging
+Config::setMiddleware([
+    'logging' => [
+        'log_errors' => true,
+        'log_timing' => true,
+        'log_level' => 'info',
+        'performance_thresholds' => [
+            'fast' => 1000,     // < 1 second
+            'moderate' => 5000, // 1-5 seconds
+            'slow' => 5000      // > 5 seconds
+        ]
+    ]
+]);
+```
+
+### Multi-Tenant Logging
+
+```php
+use Monolog\Logger;
+use Monolog\Handler\StreamHandler;
+use CanvasLMS\Config;
+
+// Production tenant
+Config::setContext('production');
+$prodLogger = new Logger('canvas-production');
+$prodLogger->pushHandler(new StreamHandler('logs/production-canvas.log', Logger::INFO));
+Config::setLogger($prodLogger);
+
+// Staging tenant
+Config::setContext('staging');
+$stagingLogger = new Logger('canvas-staging');
+$stagingLogger->pushHandler(new StreamHandler('logs/staging-canvas.log', Logger::DEBUG));
+Config::setLogger($stagingLogger);
+
+// Switch between contexts
+Config::setContext('production');
+$course = Course::find(123); // Logged to production-canvas.log
+
+Config::setContext('staging');
+$course = Course::find(123); // Logged to staging-canvas.log
+```
+
+### Automatic Activity Logging Examples
+
+All API operations are automatically logged with comprehensive context:
+
+```php
+use CanvasLMS\Api\Courses\Course;
+use CanvasLMS\Api\Assignments\Assignment;
+use CanvasLMS\Api\GradebookHistory\GradebookHistory;
+
+// Course operations
+$course = Course::find(123);
+// Logs: "Canvas API operation completed" with course_id, duration, status
+
+$newCourse = Course::create([
+    'name' => 'Advanced PHP',
+    'course_code' => 'PHP301'
+]);
+// Logs: Creation details with course data and performance metrics
+
+// Assignment operations
+$assignment = Assignment::create([
+    'course_id' => $course->getId(),
+    'name' => 'Final Project',
+    'points_possible' => 100
+]);
+// Logs: Assignment creation with course context
+
+// Gradebook History operations (New in v1.3.0)
+$gradebookHistory = new GradebookHistory();
+$gradebookHistory->setCourse($course);
+
+$gradeChanges = $gradebookHistory->fetchFeed();
+// Logs: Grade history access with compliance context
+
+$dayHistory = $gradebookHistory->fetchDay('2023-12-15');
+// Logs: Specific day grade history with audit trail information
+```
+
+### Performance Monitoring Examples
+
+```php
+// Operations are automatically categorized by performance:
+
+// Fast operation (< 1 second) - INFO level
+$course = Course::find(123);
+
+// Moderate operation (1-5 seconds) - INFO level with performance note
+$courses = Course::fetchAll(['per_page' => 100]);
+
+// Slow operation (> 5 seconds) - WARNING level
+$allCourses = Course::all(); // Large dataset
+
+// The logs will contain:
+// Fast: {"level":"info","message":"Canvas API operation completed","context":{"duration_ms":245}}
+// Slow: {"level":"warning","message":"Slow Canvas API operation detected","context":{"duration_ms":7500}}
+```
+
+### OAuth Logging Examples
+
+```php
+use CanvasLMS\Auth\OAuth;
+
+// OAuth operations have specialized logging with security features
+$tokens = OAuth::exchangeCode('authorization_code', 'client_id', 'client_secret');
+// Logs: OAuth token exchange with sanitized tokens
+
+$refreshedTokens = OAuth::refreshToken('refresh_token');
+// Logs: Token refresh with performance metrics
+
+// Failed OAuth operations
+try {
+    $tokens = OAuth::refreshToken('invalid_token');
+} catch (Exception $e) {
+    // Automatically logged with error context and security information
+}
+```
+
+### File Upload Progress Logging
+
+```php
+use CanvasLMS\Api\Files\File;
+
+// File uploads show detailed progress through all 3 steps
+$file = File::upload('/path/to/large-document.pdf', [
+    'name' => 'Course Syllabus',
+    'parent_folder_id' => 123
+]);
+
+// Generates logs for each step:
+// Step 1: Upload token request
+// Step 2: File upload to S3/storage
+// Step 3: Upload confirmation
+// Each step includes timing and file metadata
+```
+
+### Pagination Logging Examples
+
+```php
+use CanvasLMS\Api\Courses\Course;
+
+// Paginated operations are logged with metrics
+$paginatedCourses = Course::paginate(['per_page' => 50]);
+// Logs: Page size, total pages, current page, duration
+
+// Auto-fetching all pages shows progress
+$allCourses = Course::all();
+// Logs: Progress updates as pages are fetched
+// "Auto-pagination started", "Progress: 50%", "Auto-pagination completed"
+```
+
+### Error Handling with Logging
+
+```php
+use CanvasLMS\Exceptions\CanvasApiException;
+use CanvasLMS\Api\Courses\Course;
+
+try {
+    $course = Course::find(99999); // Non-existent course
+} catch (CanvasApiException $e) {
+    // Error is automatically logged with:
+    // - Operation details
+    // - Error message and code
+    // - Request duration
+    // - Context information
+    
+    // You can add additional context if needed
+    $logger = Config::getLogger();
+    $logger->error('Course lookup failed in user workflow', [
+        'user_id' => $currentUser->getId(),
+        'requested_course_id' => 99999,
+        'workflow' => 'course_enrollment'
+    ]);
+}
+```
+
+### Custom Activity Logging
+
+For custom operations, you can use the ActivityLoggingTrait:
+
+```php
+use CanvasLMS\Traits\ActivityLoggingTrait;
+
+class CustomCanvasService
+{
+    use ActivityLoggingTrait;
+    
+    public function syncCoursesFromExternalSystem(): array
+    {
+        $startTime = microtime(true);
+        
+        try {
+            // Your custom logic here
+            $courses = $this->fetchExternalCourses();
+            $createdCourses = [];
+            
+            foreach ($courses as $courseData) {
+                $course = Course::create($courseData);
+                $createdCourses[] = $course;
+            }
+            
+            $duration = (microtime(true) - $startTime) * 1000;
+            
+            // Log successful operation
+            $this->logActivity('sync_courses', 'success', [
+                'courses_synced' => count($createdCourses),
+                'duration_ms' => $duration,
+                'source' => 'external_system'
+            ]);
+            
+            return $createdCourses;
+            
+        } catch (Exception $e) {
+            $duration = (microtime(true) - $startTime) * 1000;
+            
+            // Log failed operation
+            $this->logActivity('sync_courses', 'error', [
+                'error' => $e->getMessage(),
+                'duration_ms' => $duration,
+                'source' => 'external_system'
+            ]);
+            
+            throw $e;
+        }
+    }
+}
+```
+
+### Log Analysis Examples
+
+With structured JSON logging, you can easily analyze your Canvas API usage:
+
+```bash
+# Find slow operations
+cat logs/canvas-api.log | jq 'select(.context.duration_ms > 5000)'
+
+# Track OAuth operations
+cat logs/canvas-api.log | jq 'select(.context.operation | contains("oauth"))'
+
+# Monitor error rates
+cat logs/canvas-api.log | jq 'select(.level == "error")' | wc -l
+
+# Find operations by specific course
+cat logs/canvas-api.log | jq 'select(.context.course_id == 123)'
+
+# Performance summary
+cat logs/canvas-api.log | jq '.context.duration_ms' | awk '{sum+=$1; count++} END {print "Average:", sum/count "ms"}'
+```
+
+### Testing with Logging
+
+```php
+use Monolog\Logger;
+use Monolog\Handler\TestHandler;
+use CanvasLMS\Config;
+
+class CourseServiceTest extends TestCase
+{
+    private TestHandler $testHandler;
+    
+    protected function setUp(): void
+    {
+        // Create test logger
+        $logger = new Logger('test');
+        $this->testHandler = new TestHandler();
+        $logger->pushHandler($this->testHandler);
+        
+        Config::setLogger($logger);
+    }
+    
+    public function testCourseCreationLogging(): void
+    {
+        $course = Course::create([
+            'name' => 'Test Course',
+            'course_code' => 'TEST101'
+        ]);
+        
+        // Assert logs were created
+        $this->assertTrue($this->testHandler->hasInfoThatContains('Canvas API operation completed'));
+        $this->assertTrue($this->testHandler->hasInfoThatMatches('/operation.*create/'));
+        
+        // Check log context
+        $records = $this->testHandler->getRecords();
+        $lastRecord = end($records);
+        
+        $this->assertEquals('success', $lastRecord['context']['status']);
+        $this->assertEquals('Course', $lastRecord['context']['class']);
+        $this->assertArrayHasKey('duration_ms', $lastRecord['context']);
+    }
+}
+```
+
+### Security and Compliance Logging
+
+```php
+use CanvasLMS\Api\GradebookHistory\GradebookHistory;
+use CanvasLMS\Api\Users\User;
+
+// Grade change audit logging (new in v1.3.0)
+$gradebook = new GradebookHistory();
+$gradebook->setCourse($course);
+
+// This operation is logged for compliance
+$gradeChanges = $gradebook->fetchFeed([
+    'start_time' => '2023-12-01T00:00:00Z',
+    'end_time' => '2023-12-31T23:59:59Z'
+]);
+
+// Logs include:
+// - User accessing grade history
+// - Date range queried
+// - Number of records returned
+// - Compliance context
+
+// User data access logging
+$user = User::self();
+$profile = $user->getProfile(); // Logged with privacy context
+
+// Sensitive operations are automatically logged with enhanced security context
+```
+
+For more detailed logging configuration and advanced features, see the [Logging System Guide](Logging-System-Guide).

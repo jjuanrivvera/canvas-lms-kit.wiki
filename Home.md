@@ -16,7 +16,8 @@
 - **Environment Auto-Detection** - Automatic configuration from CANVAS_* environment variables
 - **Active Record Pattern** - Intuitive object-oriented API for Canvas resources
 - **Multi-Tenant Support** - Seamless switching between different Canvas environments
-- **Comprehensive Testing** - 1000+ tests with full coverage
+- **Comprehensive Logging** - PSR-3 compatible logging with activity tracking and security 🆕
+- **Comprehensive Testing** - 1900+ tests with full coverage
 - **Type Safety** - Full PHP 8.1+ type declarations throughout
 
 ## Quick Start
@@ -123,6 +124,7 @@ The SDK currently supports **37 Canvas API resources**:
 - **Rubrics** - Grading criteria and assessment
 - **Rubric Associations** - Link rubrics to assignments
 - **Rubric Assessments** - Grade with rubrics
+- **Gradebook History** - Grade change audit trail 🆕
 
 ### Learning Outcomes
 - **Outcomes** - Learning objectives and competencies
@@ -156,11 +158,12 @@ The SDK currently supports **37 Canvas API resources**:
 - **Issue Tracker:** [GitHub Issues](https://github.com/jjuanrivvera/canvas-lms-kit/issues)
 
 ## Navigation
-- [Pagination API Guide](Pagination-API-Guide) 🆕
+- [Logging System Guide](Logging-System-Guide) 🆕
+- [Pagination API Guide](Pagination-API-Guide) 
+- [OAuth 2.0 Authentication Guide](OAuth-2.0-Authentication-Guide)
 - [Implementation Examples](Implementation-Examples)
 - [Context Management Guide](Context-Management-Guide)
-- [Contributing Guidelines](Contributing-Guidelines)
-- [Architecture Overview](Architecture-Overview)
 - [Middleware Configuration](Middleware-Configuration)
+- [Architecture Overview](Architecture-Overview)
 - [Common Workflows](Common-Workflows)
-- [OAuth 2.0 Authentication Guide](OAuth-2.0-Authentication-Guide)
+- [Contributing Guidelines](Contributing-Guidelines)
