@@ -421,5 +421,5 @@ docker compose exec php ./vendor/bin/phpunit --coverage-html coverage/
 | `iframe` | `array\|null` | Iframe config |
 
 ## Navigation
-- [← Implementation Examples](Implementation-Examples)
-- [Contributing Guidelines →](Contributing-Guidelines)
+- [← Implementation Examples](Implementation‐Examples)
+- [Contributing Guidelines →](Contributing‐Guidelines)

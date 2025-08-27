@@ -672,5 +672,5 @@ $handler = new StreamHandler('logs/canvas-api.log'); // Will grow forever
 
 - [Middleware Configuration](Middleware-Configuration)
 - [OAuth 2.0 Authentication Guide](OAuth-2.0-Authentication-Guide)
-- [Architecture Overview](Architecture-Overview)
-- [Implementation Examples](Implementation-Examples)
+- [Architecture Overview](Architecture‐Overview)
+- [Implementation Examples](Implementation‐Examples)

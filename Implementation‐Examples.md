@@ -2583,7 +2583,6 @@ echo "My groups: " . count($myGroups);
 
 ## Navigation
 - [← Back to Home](Home)
-- [MVP Progress Tracking →](MVP-Progress-Tracking)
 
 ## Groups API Usage Examples
 
@@ -3357,3 +3356,388 @@ $profile = $user->getProfile(); // Logged with privacy context
 ```
 
 For more detailed logging configuration and advanced features, see the [Logging System Guide](Logging-System-Guide).
+
+## Raw URL Support Examples
+
+The Canvas facade class enables direct API calls to arbitrary Canvas URLs. This is useful for pagination, custom endpoints, webhooks, and file downloads.
+
+### Basic Raw URL Usage
+
+#### Following Pagination URLs
+
+```php
+use CanvasLMS\Canvas;
+use CanvasLMS\Api\Courses\Course;
+
+// Get first page with pagination info
+$result = Course::paginate(['per_page' => 10]);
+$courses = $result->getData();
+
+// Follow pagination using raw URLs
+while ($nextUrl = $result->getNextUrl()) {
+    // Use Canvas facade to follow the URL
+    $nextPageData = Canvas::get($nextUrl);
+    
+    // Process the courses
+    foreach ($nextPageData as $course) {
+        echo "Course: {$course['name']}\n";
+    }
+    
+    // Note: For continuous pagination, you'd need to parse Link headers
+    // or use the PaginatedResponse class with the raw response
+}
+```
+
+#### Calling Custom Endpoints
+
+```php
+use CanvasLMS\Canvas;
+
+// Institution-specific analytics endpoint
+$analytics = Canvas::get('/api/v1/courses/123/custom_analytics', [
+    'query' => [
+        'start_date' => '2024-01-01',
+        'end_date' => '2024-12-31',
+        'metrics' => ['engagement', 'submissions']
+    ]
+]);
+
+// Beta/experimental features
+$aiSuggestions = Canvas::post('/api/v1/beta/ai_grading', [
+    'assignment_id' => 456,
+    'rubric_criteria' => 'clarity, completeness, accuracy'
+]);
+
+// Custom LTI tool endpoints
+$ltiData = Canvas::get('/api/v1/external_tools/789/custom_data');
+```
+
+### File Operations with Raw URLs
+
+#### Downloading Files
+
+```php
+use CanvasLMS\Canvas;
+use CanvasLMS\Api\Files\File;
+
+// Get file metadata through SDK
+$file = File::find(123);
+
+// Download the actual file content using raw URL
+$fileContent = Canvas::get($file->url);
+
+// Save to disk
+file_put_contents("downloads/{$file->filename}", $fileContent);
+
+// For large files, use streaming
+$largeFile = File::find(456);
+$handle = fopen("downloads/{$largeFile->filename}", 'w');
+
+Canvas::get($largeFile->url, [
+    'sink' => $handle  // Guzzle option for streaming
+]);
+
+fclose($handle);
+```
+
+#### Batch File Downloads
+
+```php
+use CanvasLMS\Canvas;
+use CanvasLMS\Api\Courses\Course;
+
+$course = Course::find(123);
+$files = $course->files();
+
+// Download all course files
+foreach ($files as $file) {
+    try {
+        $content = Canvas::get($file->url);
+        $path = "course_files/{$course->id}/{$file->filename}";
+        
+        // Create directory if needed
+        $dir = dirname($path);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0777, true);
+        }
+        
+        file_put_contents($path, $content);
+        echo "Downloaded: {$file->filename}\n";
+    } catch (\Exception $e) {
+        echo "Failed to download {$file->filename}: {$e->getMessage()}\n";
+    }
+}
+```
+
+### Webhook Processing
+
+#### Handling Canvas Webhooks
+
+```php
+use CanvasLMS\Canvas;
+
+// In your webhook endpoint controller
+class CanvasWebhookController {
+    public function handle(Request $request) {
+        $payload = json_decode($request->getContent(), true);
+        
+        // Canvas sends resource URLs in webhooks
+        if (isset($payload['body']['resource_url'])) {
+            $resourceUrl = $payload['body']['resource_url'];
+            
+            // Fetch the full resource data
+            $resource = Canvas::get($resourceUrl);
+            
+            // Process based on event type
+            switch ($payload['body']['event_type']) {
+                case 'submission_created':
+                    $this->processNewSubmission($resource);
+                    break;
+                case 'grade_change':
+                    $this->processGradeChange($resource);
+                    break;
+                case 'enrollment_created':
+                    $this->processNewEnrollment($resource);
+                    break;
+            }
+        }
+        
+        return response()->json(['status' => 'ok']);
+    }
+    
+    private function processNewSubmission($submission) {
+        // Get additional data if needed
+        $user = Canvas::get("/api/v1/users/{$submission['user_id']}");
+        $assignment = Canvas::get("/api/v1/courses/{$submission['course_id']}/assignments/{$submission['assignment_id']}");
+        
+        // Your processing logic here
+        $this->notifyInstructor($submission, $user, $assignment);
+    }
+}
+```
+
+### Advanced Raw URL Patterns
+
+#### Batch Operations with Error Handling
+
+```php
+use CanvasLMS\Canvas;
+use CanvasLMS\Exceptions\CanvasApiException;
+
+class BatchProcessor {
+    private $failures = [];
+    
+    public function processBatch(array $urls) {
+        $results = [];
+        
+        foreach ($urls as $url) {
+            try {
+                $data = Canvas::get($url);
+                $results[$url] = $data;
+            } catch (CanvasApiException $e) {
+                // Log failure but continue
+                $this->failures[$url] = [
+                    'error' => $e->getMessage(),
+                    'code' => $e->getCode()
+                ];
+            }
+        }
+        
+        return $results;
+    }
+    
+    public function getFailures() {
+        return $this->failures;
+    }
+}
+
+// Usage
+$processor = new BatchProcessor();
+$urls = [
+    '/api/v1/courses/123',
+    '/api/v1/courses/456',
+    '/api/v1/users/789',
+    '/api/v1/accounts/1'
+];
+
+$results = $processor->processBatch($urls);
+
+if ($failures = $processor->getFailures()) {
+    foreach ($failures as $url => $error) {
+        echo "Failed: $url - {$error['error']}\n";
+    }
+}
+```
+
+#### Custom Response Processing
+
+```php
+use CanvasLMS\Canvas;
+
+class CanvasReportGenerator {
+    public function generateCourseReport($courseId) {
+        // Get various data points using raw URLs
+        $courseData = Canvas::get("/api/v1/courses/$courseId");
+        $enrollments = Canvas::get("/api/v1/courses/$courseId/enrollments", [
+            'query' => ['per_page' => 100]
+        ]);
+        $assignments = Canvas::get("/api/v1/courses/$courseId/assignments");
+        $analytics = Canvas::get("/api/v1/courses/$courseId/analytics/student_summaries");
+        
+        // Custom endpoint that returns CSV
+        $gradebookCsv = Canvas::get("/api/v1/courses/$courseId/gradebook_export");
+        
+        // Process non-JSON response
+        if (is_string($gradebookCsv)) {
+            $gradebookData = $this->parseCsv($gradebookCsv);
+        }
+        
+        return [
+            'course' => $courseData,
+            'total_students' => count(array_filter($enrollments, fn($e) => $e['type'] === 'StudentEnrollment')),
+            'total_assignments' => count($assignments),
+            'analytics' => $analytics,
+            'gradebook' => $gradebookData ?? []
+        ];
+    }
+    
+    private function parseCsv($csvContent) {
+        $lines = explode("\n", $csvContent);
+        $header = str_getcsv(array_shift($lines));
+        
+        $data = [];
+        foreach ($lines as $line) {
+            if (trim($line)) {
+                $data[] = array_combine($header, str_getcsv($line));
+            }
+        }
+        
+        return $data;
+    }
+}
+```
+
+#### Working with Different Response Types
+
+```php
+use CanvasLMS\Canvas;
+
+// JSON response (auto-decoded)
+$jsonData = Canvas::get('/api/v1/courses');
+// $jsonData is an array
+
+// HTML response (returned as string)
+$htmlContent = Canvas::get('/courses/123/pages/syllabus.html');
+// $htmlContent is a string containing HTML
+
+// Binary response (file download)
+$pdfContent = Canvas::get('/files/456/download');
+// $pdfContent is binary data
+
+// CSV response
+$csvExport = Canvas::get('/api/v1/courses/123/students/submissions.csv', [
+    'query' => ['include' => ['total_scores']]
+]);
+// $csvExport is a string containing CSV data
+
+// Detect response type
+$response = Canvas::get($unknownUrl);
+
+if (is_array($response)) {
+    // JSON response
+    processJsonData($response);
+} elseif (is_string($response)) {
+    // Check if it's CSV, HTML, or other text
+    if (str_starts_with($response, '<!DOCTYPE') || str_starts_with($response, '<html')) {
+        processHtml($response);
+    } elseif (strpos($response, ',') !== false && strpos($response, "\n") !== false) {
+        processCsv($response);
+    } else {
+        processBinary($response);
+    }
+}
+```
+
+### Integration with Existing SDK
+
+#### Combining SDK Methods with Raw URLs
+
+```php
+use CanvasLMS\Canvas;
+use CanvasLMS\Api\Courses\Course;
+use CanvasLMS\Api\Assignments\Assignment;
+
+// Use SDK for structured operations
+$course = Course::find(123);
+$assignments = $course->assignments();
+
+// Use raw URLs for custom operations
+foreach ($assignments as $assignment) {
+    // Custom analytics endpoint not in SDK
+    $analytics = Canvas::get("/api/v1/courses/{$course->id}/assignments/{$assignment->id}/analytics");
+    
+    // Custom submission export
+    $exportUrl = "/api/v1/courses/{$course->id}/assignments/{$assignment->id}/submissions/export";
+    $exportData = Canvas::post($exportUrl, [
+        'format' => 'csv',
+        'include_rubric_assessment' => true
+    ]);
+    
+    // Store analytics
+    $assignment->custom_analytics = $analytics;
+}
+```
+
+#### Migration Helper
+
+```php
+use CanvasLMS\Canvas;
+use CanvasLMS\Config;
+
+class LegacyMigration {
+    private $oldClient;
+    
+    public function __construct($oldClient) {
+        $this->oldClient = $oldClient;
+    }
+    
+    /**
+     * Migrate from old HTTP client to Canvas facade
+     */
+    public function migrateApiCall($endpoint, $method = 'GET', $data = null) {
+        // Old way
+        $oldResponse = $this->oldClient->request($method, $endpoint, [
+            'headers' => ['Authorization' => 'Bearer ' . $this->getApiKey()],
+            'json' => $data
+        ]);
+        $oldResult = json_decode($oldResponse->getBody(), true);
+        
+        // New way with Canvas facade
+        Config::setApiKey($this->getApiKey());
+        
+        switch (strtoupper($method)) {
+            case 'GET':
+                $newResult = Canvas::get($endpoint);
+                break;
+            case 'POST':
+                $newResult = Canvas::post($endpoint, $data);
+                break;
+            case 'PUT':
+                $newResult = Canvas::put($endpoint, $data);
+                break;
+            case 'DELETE':
+                $newResult = Canvas::delete($endpoint);
+                break;
+            default:
+                $newResult = Canvas::request($endpoint, $method, ['json' => $data]);
+        }
+        
+        // Compare results
+        assert($oldResult === $newResult, 'Migration validation failed');
+        
+        return $newResult;
+    }
+}
+```
+
+For more details on raw URL support, see the [Raw URL Support Guide](Raw-URL-Support-Guide).

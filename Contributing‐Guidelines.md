@@ -475,7 +475,7 @@ Brief description of changes made.
 
 We especially welcome contributions in:
 
-1. **Completing MVP Resources**: See [MVP Progress Tracking](MVP-Progress-Tracking)
+1. **Completing New API Resources**: Adding support for additional Canvas APIs
 2. **Improving Test Coverage**: Adding more comprehensive tests
 3. **Documentation**: Examples, tutorials, API documentation
 4. **Performance Optimization**: Improving API response handling

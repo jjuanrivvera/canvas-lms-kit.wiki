@@ -334,5 +334,5 @@ If logging impacts performance:
 6. **Adjust gradually** - Start with defaults and tune based on metrics
 
 ## Navigation
-- [← Implementation Examples](Implementation-Examples)
+- [← Implementation Examples](Implementation‐Examples)
 - [Home →](Home)
