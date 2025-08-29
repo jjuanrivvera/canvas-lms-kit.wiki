@@ -270,8 +270,9 @@ $analytics = Canvas::get('/api/v1/custom/analytics/usage', [
 ]);
 
 // Beta features
-$betaFeature = Canvas::post('/api/v1/beta/ai-assistant', [
-    'prompt' => 'Generate quiz questions'
+// Hypothetical beta endpoint example
+$betaFeature = Canvas::get('/api/v1/beta/feature_status', [
+    'query' => ['feature' => 'new_gradebook']
 ]);
 ```
 
@@ -399,6 +400,88 @@ $result = Canvas::post('/api/v1/courses/123/assignments', [
         'submission_types' => ['online_text', 'online_upload']
     ]
 ]);
+```
+
+## Integration with Masquerading
+
+The Raw URL support fully integrates with Canvas masquerading (v1.4.0+):
+
+### Basic Masquerading with Raw URLs
+
+```php
+use CanvasLMS\Config;
+use CanvasLMS\Canvas;
+
+// Enable masquerading
+Config::asUser(12345);
+
+// All raw API calls now include as_user_id=12345
+$courses = Canvas::get('/api/v1/courses');
+$analytics = Canvas::get('/api/v1/users/self/page_views');
+
+// The actual request includes: ?as_user_id=12345
+```
+
+### Following Pagination While Masquerading
+
+```php
+// Enable masquerading
+Config::asUser(12345);
+
+// Get first page of courses as user 12345
+$response = Canvas::get('/api/v1/courses', [
+    'query' => ['per_page' => 10]
+]);
+
+// Extract next page URL from Link header
+if (isset($response['headers']['Link'])) {
+    $links = parseLinkHeader($response['headers']['Link']);
+    if (isset($links['next'])) {
+        // This automatically includes as_user_id=12345
+        $nextPage = Canvas::get($links['next']);
+    }
+}
+
+// Stop masquerading
+Config::stopMasquerading();
+```
+
+### Custom Endpoints with Masquerading
+
+```php
+// Masquerade for custom analytics
+Config::asUser(456);
+
+// Access custom Canvas endpoints as the user
+$customData = Canvas::get('/api/v1/users/self/custom_data/my_app');
+$analytics = Canvas::post('/api/v1/analytics/events', [
+    'event_type' => 'page_view',
+    'page' => '/courses/123'
+]);
+
+// Beta features accessed as the masqueraded user
+$betaFeature = Canvas::get('/api/v1/beta/new_gradebook/courses/123');
+```
+
+### Multi-Context Masquerading
+
+```php
+// Configure contexts with different masquerade users
+Config::setContext('student_view');
+Config::asUser(111, 'student_view');
+
+Config::setContext('ta_view');
+Config::asUser(222, 'ta_view');
+
+// Switch contexts for different perspectives
+Config::setContext('student_view');
+$studentData = Canvas::get('/api/v1/courses/123/assignments');
+
+Config::setContext('ta_view');
+$taData = Canvas::get('/api/v1/courses/123/assignments');
+
+// Compare different user perspectives
+$differences = array_diff_key($taData, $studentData);
 ```
 
 ## Error Handling

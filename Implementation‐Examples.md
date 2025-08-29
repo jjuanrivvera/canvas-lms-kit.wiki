@@ -3402,10 +3402,10 @@ $analytics = Canvas::get('/api/v1/courses/123/custom_analytics', [
     ]
 ]);
 
-// Beta/experimental features
-$aiSuggestions = Canvas::post('/api/v1/beta/ai_grading', [
-    'assignment_id' => 456,
-    'rubric_criteria' => 'clarity, completeness, accuracy'
+// Beta/experimental features (hypothetical example)
+$betaResponse = Canvas::post('/api/v1/beta/new_feature', [
+    'course_id' => 456,
+    'feature_settings' => ['enabled' => true]
 ]);
 
 // Custom LTI tool endpoints
@@ -3741,3 +3741,420 @@ class LegacyMigration {
 ```
 
 For more details on raw URL support, see the [Raw URL Support Guide](Raw-URL-Support-Guide).
+
+## Masquerading (Act As User) Examples
+
+Canvas LMS Kit v1.4.0+ supports masquerading, allowing administrators to perform operations on behalf of other users.
+
+### Basic Masquerading
+
+```php
+use CanvasLMS\Config;
+use CanvasLMS\Api\Courses\Course;
+use CanvasLMS\Api\Assignments\Assignment;
+
+class StudentSupportService {
+    /**
+     * Help a student troubleshoot submission issues
+     */
+    public function debugSubmissionIssue(int $studentId, int $assignmentId): array {
+        // Enable masquerading to see what the student sees
+        Config::asUser($studentId);
+        
+        try {
+            $assignment = Assignment::find($assignmentId);
+            
+            // Check various aspects from the student's perspective
+            $report = [
+                'student_id' => $studentId,
+                'assignment' => [
+                    'id' => $assignment->id,
+                    'name' => $assignment->name,
+                    'visible' => !$assignment->isLocked(),
+                    'due_date' => $assignment->dueAt,
+                    'submission_types' => $assignment->submissionTypes
+                ],
+                'submission' => null,
+                'can_submit' => false
+            ];
+            
+            // Get the student's submission
+            $submission = $assignment->getSubmission($studentId);
+            if ($submission) {
+                $report['submission'] = [
+                    'status' => $submission->workflowState,
+                    'submitted_at' => $submission->submittedAt,
+                    'late' => $submission->late,
+                    'missing' => $submission->missing,
+                    'grade' => $submission->grade
+                ];
+                $report['can_submit'] = !$submission->isLocked();
+            }
+            
+            return $report;
+        } finally {
+            // Always stop masquerading when done
+            Config::stopMasquerading();
+        }
+    }
+}
+```
+
+### Permission Testing Across Roles
+
+```php
+use CanvasLMS\Config;
+use CanvasLMS\Api\Courses\Course;
+use CanvasLMS\Canvas;
+
+class PermissionAuditor {
+    private array $testUsers = [
+        'admin' => 1,
+        'teacher' => 2,
+        'ta' => 3,
+        'student' => 4,
+        'observer' => 5
+    ];
+    
+    /**
+     * Test what each role can see in a course
+     */
+    public function auditCoursePermissions(int $courseId): array {
+        $results = [];
+        
+        foreach ($this->testUsers as $role => $userId) {
+            Config::asUser($userId);
+            
+            $results[$role] = [
+                'user_id' => $userId,
+                'can_access' => $this->canAccessCourse($courseId),
+                'visible_tabs' => $this->getVisibleTabs($courseId),
+                'can_view_grades' => $this->canViewGrades($courseId),
+                'can_submit' => $this->canSubmitAssignments($courseId),
+                'can_edit' => $this->canEditContent($courseId)
+            ];
+        }
+        
+        Config::stopMasquerading();
+        return $results;
+    }
+    
+    private function canAccessCourse(int $courseId): bool {
+        try {
+            Course::find($courseId);
+            return true;
+        } catch (\Exception $e) {
+            return false;
+        }
+    }
+    
+    private function getVisibleTabs(int $courseId): array {
+        try {
+            $course = Course::find($courseId);
+            return array_map(fn($tab) => $tab->id, $course->tabs());
+        } catch (\Exception $e) {
+            return [];
+        }
+    }
+    
+    private function canViewGrades(int $courseId): bool {
+        try {
+            Canvas::get("/api/v1/courses/{$courseId}/gradebook");
+            return true;
+        } catch (\Exception $e) {
+            return false;
+        }
+    }
+    
+    private function canSubmitAssignments(int $courseId): bool {
+        try {
+            $course = Course::find($courseId);
+            $assignments = $course->assignments();
+            return !empty($assignments);
+        } catch (\Exception $e) {
+            return false;
+        }
+    }
+    
+    private function canEditContent(int $courseId): bool {
+        try {
+            // Try to access edit endpoint
+            Canvas::get("/api/v1/courses/{$courseId}/pages");
+            return true;
+        } catch (\Exception $e) {
+            return false;
+        }
+    }
+}
+```
+
+### Batch Operations with Masquerading
+
+```php
+use CanvasLMS\Config;
+use CanvasLMS\Api\Enrollments\Enrollment;
+use CanvasLMS\Api\Users\User;
+use CanvasLMS\Canvas;
+
+class BatchEnrollmentProcessor {
+    /**
+     * Enroll multiple students and configure their preferences
+     */
+    public function enrollStudentsWithPreferences(
+        array $studentIds, 
+        int $courseId,
+        array $preferences = []
+    ): array {
+        $results = [];
+        
+        foreach ($studentIds as $studentId) {
+            $results[$studentId] = $this->enrollSingleStudent(
+                $studentId, 
+                $courseId, 
+                $preferences
+            );
+        }
+        
+        return $results;
+    }
+    
+    private function enrollSingleStudent(
+        int $studentId, 
+        int $courseId, 
+        array $preferences
+    ): array {
+        try {
+            // First create the enrollment as admin
+            $enrollment = Enrollment::create([
+                'user_id' => $studentId,
+                'course_id' => $courseId,
+                'type' => 'StudentEnrollment',
+                'enrollment_state' => 'active'
+            ]);
+            
+            // Now masquerade as the student to set their preferences
+            Config::asUser($studentId);
+            
+            // Set notification preferences
+            if (isset($preferences['notifications'])) {
+                $this->setNotificationPreferences(
+                    $courseId, 
+                    $preferences['notifications']
+                );
+            }
+            
+            // Set dashboard card preferences
+            if (isset($preferences['dashboard_position'])) {
+                Canvas::put('/api/v1/users/self/dashboard_positions', [
+                    "dashboard_positions[course_{$courseId}]" => 
+                        $preferences['dashboard_position']
+                ]);
+            }
+            
+            // Mark course as favorite
+            if ($preferences['favorite'] ?? false) {
+                Canvas::post("/api/v1/users/self/favorites/courses/{$courseId}");
+            }
+            
+            Config::stopMasquerading();
+            
+            return [
+                'success' => true,
+                'enrollment_id' => $enrollment->id,
+                'preferences_set' => true
+            ];
+            
+        } catch (\Exception $e) {
+            Config::stopMasquerading();
+            
+            return [
+                'success' => false,
+                'error' => $e->getMessage()
+            ];
+        }
+    }
+    
+    private function setNotificationPreferences(
+        int $courseId, 
+        array $notifications
+    ): void {
+        foreach ($notifications as $notificationType => $frequency) {
+            Canvas::put(
+                "/api/v1/users/self/communication_channels/email/notification_preferences",
+                [
+                    "notification_preferences[{$notificationType}][frequency]" => $frequency,
+                    "notification_preferences[{$notificationType}][course_{$courseId}]" => true
+                ]
+            );
+        }
+    }
+}
+```
+
+### Combined Masquerading and Raw URL Support
+
+```php
+use CanvasLMS\Config;
+use CanvasLMS\Canvas;
+use CanvasLMS\Api\Courses\Course;
+
+class AdvancedAnalytics {
+    /**
+     * Get analytics data for a student using custom endpoints
+     */
+    public function getStudentAnalytics(int $studentId, int $courseId): array {
+        Config::asUser($studentId);
+        
+        try {
+            // Standard API calls with masquerading
+            $course = Course::find($courseId);
+            
+            // Raw URL calls for custom/beta endpoints
+            $pageViews = Canvas::get('/api/v1/users/self/page_views', [
+                'query' => [
+                    'start_time' => date('c', strtotime('-30 days')),
+                    'end_time' => date('c'),
+                    'per_page' => 100
+                ]
+            ]);
+            
+            // Access analytics endpoints
+            $participations = Canvas::get(
+                "/api/v1/courses/{$courseId}/analytics/users/{$studentId}/activity"
+            );
+            
+            // Custom institutional endpoints
+            $customMetrics = Canvas::get(
+                "/api/v1/custom/student_success/metrics", 
+                [
+                    'query' => [
+                        'student_id' => $studentId,
+                        'course_id' => $courseId
+                    ]
+                ]
+            );
+            
+            return [
+                'student_id' => $studentId,
+                'course' => [
+                    'id' => $course->id,
+                    'name' => $course->name
+                ],
+                'page_views' => $pageViews,
+                'participations' => $participations,
+                'custom_metrics' => $customMetrics,
+                'generated_at' => date('c')
+            ];
+            
+        } finally {
+            Config::stopMasquerading();
+        }
+    }
+    
+    /**
+     * Compare analytics between multiple users
+     */
+    public function compareUserAnalytics(array $userIds, int $courseId): array {
+        $analytics = [];
+        
+        foreach ($userIds as $userId) {
+            Config::asUser($userId);
+            
+            // Get analytics for each user
+            $analytics[$userId] = Canvas::get(
+                "/api/v1/courses/{$courseId}/analytics/users/{$userId}/assignments"
+            );
+            
+            Config::stopMasquerading();
+        }
+        
+        return $this->processComparison($analytics);
+    }
+    
+    private function processComparison(array $analytics): array {
+        // Process and compare the analytics data
+        $comparison = [
+            'user_count' => count($analytics),
+            'statistics' => [],
+            'rankings' => []
+        ];
+        
+        // Calculate statistics...
+        
+        return $comparison;
+    }
+}
+```
+
+### Multi-Tenant Masquerading
+
+```php
+use CanvasLMS\Config;
+use CanvasLMS\Api\Courses\Course;
+use CanvasLMS\Api\Users\User;
+
+class MultiTenantSupport {
+    private array $instances = [
+        'production' => [
+            'url' => 'https://canvas.school.edu',
+            'key' => 'prod-api-key'
+        ],
+        'training' => [
+            'url' => 'https://training.school.edu',
+            'key' => 'training-api-key'
+        ]
+    ];
+    
+    /**
+     * Sync student view across multiple Canvas instances
+     */
+    public function syncStudentView(int $studentId, int $courseId): array {
+        $results = [];
+        
+        foreach ($this->instances as $instance => $config) {
+            // Configure context
+            Config::setContext($instance);
+            Config::setBaseUrl($config['url']);
+            Config::setApiKey($config['key']);
+            
+            // Masquerade as student in this context
+            Config::asUser($studentId, $instance);
+            
+            try {
+                $course = Course::find($courseId);
+                $results[$instance] = [
+                    'accessible' => true,
+                    'course_name' => $course->name,
+                    'enrollment_state' => $this->getEnrollmentState($course, $studentId),
+                    'visible_modules' => count($course->modules()),
+                    'available_assignments' => count($course->assignments())
+                ];
+            } catch (\Exception $e) {
+                $results[$instance] = [
+                    'accessible' => false,
+                    'error' => $e->getMessage()
+                ];
+            }
+            
+            // Stop masquerading for this context
+            Config::stopMasquerading($instance);
+        }
+        
+        // Reset to default context
+        Config::setContext('default');
+        
+        return $results;
+    }
+    
+    private function getEnrollmentState($course, $studentId): ?string {
+        try {
+            $enrollments = $course->enrollments(['user_id' => $studentId]);
+            return $enrollments[0]->enrollmentState ?? null;
+        } catch (\Exception $e) {
+            return null;
+        }
+    }
+}
+```
+
+For more details on masquerading, see the [Masquerading Guide](Masquerading-Guide).

@@ -16,15 +16,17 @@
 - **Environment Auto-Detection** - Automatic configuration from CANVAS_* environment variables
 - **Active Record Pattern** - Intuitive object-oriented API for Canvas resources
 - **Multi-Tenant Support** - Seamless switching between different Canvas environments
-- **Comprehensive Logging** - PSR-3 compatible logging with activity tracking and security 🆕
-- **Comprehensive Testing** - 1900+ tests with full coverage
+- **Masquerading Support** - Act as other users for admin and support operations 🆕
+- **Raw URL Support** - Direct API calls to custom or undocumented Canvas endpoints 🆕
+- **Comprehensive Logging** - PSR-3 compatible logging with activity tracking and security
+- **Comprehensive Testing** - 1950+ tests with full coverage
 - **Type Safety** - Full PHP 8.1+ type declarations throughout
 
 ## Quick Start
 
 ### Installation
 ```bash
-composer require jjuanrivvera/canvas-lms-kit:^1.1
+composer require jjuanrivvera/canvas-lms-kit:^1.4
 ```
 
 ### Configuration
@@ -158,6 +160,7 @@ The SDK currently supports **37 Canvas API resources**:
 - **Issue Tracker:** [GitHub Issues](https://github.com/jjuanrivvera/canvas-lms-kit/issues)
 
 ## Navigation
+- [Masquerading Guide](Masquerading-Guide) 🆕
 - [Raw URL Support Guide](Raw-URL-Support-Guide)
 - [Logging System Guide](Logging-System-Guide)
 - [Pagination API Guide](Pagination-API-Guide) 
