@@ -19,14 +19,14 @@
 - **Masquerading Support** - Act as other users for admin and support operations 🆕
 - **Raw URL Support** - Direct API calls to custom or undocumented Canvas endpoints 🆕
 - **Comprehensive Logging** - PSR-3 compatible logging with activity tracking and security
-- **Comprehensive Testing** - 1950+ tests with full coverage
+- **Comprehensive Testing** - 2300+ tests with full coverage
 - **Type Safety** - Full PHP 8.1+ type declarations throughout
 
 ## Quick Start
 
 ### Installation
 ```bash
-composer require jjuanrivvera/canvas-lms-kit:^1.4
+composer require jjuanrivvera/canvas-lms-kit:^1.5
 ```
 
 ### Configuration
@@ -101,7 +101,7 @@ $course->save();
 
 ## Supported Canvas APIs
 
-The SDK currently supports **37 Canvas API resources**:
+The SDK currently supports **45 Canvas API resources**:
 
 ### Core Course Management
 - **Courses** - Full CRUD operations
@@ -126,7 +126,7 @@ The SDK currently supports **37 Canvas API resources**:
 - **Rubrics** - Grading criteria and assessment
 - **Rubric Associations** - Link rubrics to assignments
 - **Rubric Assessments** - Grade with rubrics
-- **Gradebook History** - Grade change audit trail 🆕
+- **Gradebook History** - Grade change audit trail
 
 ### Learning Outcomes
 - **Outcomes** - Learning objectives and competencies
@@ -136,6 +136,7 @@ The SDK currently supports **37 Canvas API resources**:
 
 ### Communication & Collaboration
 - **Discussion Topics** - Forums and discussions
+- **Announcements** - Course announcements extending DiscussionTopics
 - **Groups** - Student groups and collaboration
 - **Group Categories** - Organize and manage groups
 - **Group Memberships** - Group member management
@@ -152,6 +153,13 @@ The SDK currently supports **37 Canvas API resources**:
 - **Progress** - Async operation tracking
 - **Content Migrations** - Import/export course content
 - **Migration Issues** - Handle import problems
+- **Course Reports** - Asynchronous report generation
+- **Developer Keys** - OAuth API key management
+- **Login API** - Multi-context authentication
+- **Analytics** - Learning analytics data
+- **Bookmarks** - User bookmark management
+- **Brand Configs** - Theme management
+- **MediaObjects** - Media files and captions
 
 ## Key Links
 - **Repository:** https://github.com/jjuanrivvera/canvas-lms-kit
