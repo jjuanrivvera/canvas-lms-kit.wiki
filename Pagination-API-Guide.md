@@ -8,6 +8,30 @@ Canvas LMS Kit provides a simplified, intuitive pagination API with three clear 
 - `all()` - Fetch ALL items across all pages automatically
 - `paginate()` - Get results with pagination metadata
 
+## API Standardization
+
+The pagination API is standardized across all resources with three consistent methods:
+
+### Core Pagination Methods
+- `get()` - Returns first page only
+- `all()` - Returns ALL items across all pages
+- `paginate()` - Returns paginated response with metadata
+
+### Relationship Methods Behavior
+**Important**: All relationship methods return complete datasets (all pages):
+
+```php
+$course = Course::find(123);
+
+// These methods return ALL items (all pages):
+$enrollments = $course->enrollments();     // ALL enrollments
+$assignments = $course->assignments();     // ALL assignments
+$modules = $course->modules();            // ALL modules
+$sections = $course->sections();          // ALL sections
+```
+
+This ensures you always get complete data when accessing relationships.
+
 ## The Three Methods
 
 ### 1. `get()` - First Page Only
@@ -97,35 +121,30 @@ if ($result->hasPreviousPage()) {
 - Implementing "Load More" functionality
 - API responses that include pagination info
 
-## Migration from Old Methods
+## Method Summary
 
 ### Quick Reference
 
-| Old Method | New Method | Notes |
-|------------|------------|-------|
-| `fetchAll()` | `get()` | Returns first page only |
-| `fetchAllPages()` | `all()` | Returns all pages |
-| `fetchAllPaginated()` | `paginate()` | Returns PaginationResult |
-| `fetchPage()` | `paginate()` | Use paginate with page param |
+| Method | Returns | Use Case |
+|--------|---------|----------|
+| `get()` | First page only | Quick data samples, dashboards |
+| `all()` | All pages automatically | Data exports, complete processing |
+| `paginate()` | PaginationResult with metadata | User interfaces, APIs |
 
-### Migration Examples
+### Usage Examples
 
-#### Before (Old API)
 ```php
-// Old: Confusing method names
-$firstPage = Course::fetchAll();           // Despite name, only first page
-$allCourses = Course::fetchAllPages();     // Actually fetches all
-$paginated = Course::fetchAllPaginated();  // Returns paginator
-$page2 = Course::fetchPage(['page' => 2]); // Specific page
-```
+// Get first page for quick access
+$firstPage = Course::get();                // Returns first page
 
-#### After (New API)
-```php
-// New: Clear, intuitive methods
-$firstPage = Course::get();                // Obviously first page
-$allCourses = Course::all();               // Obviously all items
-$paginated = Course::paginate();           // Obviously paginated
-$page2 = Course::paginate(['page' => 2]);  // Specific page with metadata
+// Get all items when you need complete data
+$allCourses = Course::all();               // Returns all items
+
+// Get paginated response with metadata
+$paginated = Course::paginate();           // Returns PaginationResult
+
+// Get specific page with metadata
+$page2 = Course::paginate(['page' => 2]);  // Page 2 with metadata
 ```
 
 ## Practical Examples
@@ -347,7 +366,7 @@ $allTools = ExternalTool::all(); // All account tools with context set
 
 ## Relationship Methods and Pagination
 
-**IMPORTANT:** When using relationship methods on model instances (like `$course->assignments()`), these methods return **FIRST PAGE ONLY** for performance reasons:
+**IMPORTANT:** Relationship methods on model instances (like `$course->assignments()`) return **ALL PAGES** for data completeness:
 
 ```php
 use CanvasLMS\Api\Courses\Course;
@@ -355,34 +374,52 @@ use CanvasLMS\Api\Assignments\Assignment;
 
 $course = Course::find(123);
 
-// ⚠️ These return FIRST PAGE ONLY (not all items!)
-$assignments = $course->assignments();     // First page of assignments
-$modules = $course->modules();            // First page of modules
-$enrollments = $course->enrollments();    // First page of enrollments
-$discussions = $course->discussionTopics(); // First page of discussions
+// ✅ These return ALL items (all pages automatically fetched)
+$assignments = $course->assignments();     // ALL assignments
+$modules = $course->modules();            // ALL modules
+$enrollments = $course->enrollments();    // ALL enrollments (could be thousands!)
+$discussions = $course->discussionTopics(); // ALL discussions
 
-// To get ALL items, use the static methods with context:
+// For memory efficiency with large datasets, use pagination directly:
 Assignment::setCourse($course);
-$allAssignments = Assignment::all();      // ALL assignments
-
-// Or use pagination for memory efficiency:
 $paginated = Assignment::paginate(['per_page' => 50]);
+
+// Process in batches
+while ($paginated) {
+    foreach ($paginated->getData() as $assignment) {
+        // Process assignment
+    }
+    $paginated = $paginated->hasNextPage() ? $paginated->getNextPage() : null;
+}
 ```
 
-This design prevents accidental memory exhaustion when working with courses that have thousands of enrollments or hundreds of assignments.
+### Performance Considerations for Large Datasets
 
-## Backward Compatibility
-
-The old method names are still supported via aliases for backward compatibility:
+When working with resources that could have thousands of items:
 
 ```php
-// These still work but are deprecated
-$courses = Course::fetchAll();         // Aliased to get()
-$allCourses = Course::fetchAllPages(); // Aliased to all()
-$paginated = Course::fetchAllPaginated(); // Aliased to paginate()
+$course = Course::find(123);
+
+// ⚠️ Be careful with these on large courses:
+$enrollments = $course->enrollments(); // Could be 5000+ students!
+$files = $course->files();            // Could be thousands of files!
+
+// ✅ Better approach for large datasets:
+Enrollment::setCourse($course);
+$paginatedEnrollments = Enrollment::paginate(['per_page' => 100]);
+
+// Process enrollments in memory-efficient batches
+while ($paginatedEnrollments) {
+    foreach ($paginatedEnrollments->getData() as $enrollment) {
+        // Process enrollment
+    }
+    $paginatedEnrollments = $paginatedEnrollments->hasNextPage()
+        ? $paginatedEnrollments->getNextPage()
+        : null;
+}
 ```
 
-**Note:** While the aliases work, we recommend updating to the new method names for clarity and future compatibility.
+**Note:** The SDK includes built-in rate limiting and retry logic, so fetching all pages is safe from an API perspective. The main consideration is memory usage for very large datasets.
 
 ## Error Handling
 
