@@ -65,9 +65,10 @@ composer phpstan       # Run PHPStan static analysis (level 6)
 ## Code Standards
 
 ### Coding Standards
-- **PSR-12** coding standard is enforced
+- **PSR-12** coding standard is enforced (via PHP-CS-Fixer)
 - **PHPStan Level 6** static analysis is required
 - **PHP 8.1+** features are encouraged (typed properties, union types, etc.)
+- **Strict types** declaration required in all PHP files (`declare(strict_types=1);`)
 - All public methods must have **PHPDoc comments**
 - Use **typed properties** and method parameters where possible
 

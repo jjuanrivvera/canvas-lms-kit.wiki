@@ -3,11 +3,12 @@
 **Purpose:** Give PHP developers a smooth way to interact with Canvas LMS API
 
 ## Technologies
-- PHP 8.1+
+- PHP 8.1+ with strict_types
 - Docker
 - PHPUnit
 - PHPStan (Level 6)
 - PSR-12 Coding Standards
+- PHP-CS-Fixer (automatic code formatting)
 - Guzzle HTTP Client
 
 ## Key Features
@@ -16,17 +17,18 @@
 - **Environment Auto-Detection** - Automatic configuration from CANVAS_* environment variables
 - **Active Record Pattern** - Intuitive object-oriented API for Canvas resources
 - **Multi-Tenant Support** - Seamless switching between different Canvas environments
-- **Masquerading Support** - Act as other users for admin and support operations 🆕
-- **Raw URL Support** - Direct API calls to custom or undocumented Canvas endpoints 🆕
+- **Masquerading Support** - Act as other users for admin and support operations
+- **Raw URL Support** - Direct API calls to custom or undocumented Canvas endpoints
 - **Comprehensive Logging** - PSR-3 compatible logging with activity tracking and security
 - **Comprehensive Testing** - 2300+ tests with full coverage
-- **Type Safety** - Full PHP 8.1+ type declarations throughout
+- **Type Safety** - Full PHP 8.1+ type declarations with strict_types enforcement
+- **Code Quality** - PHP-CS-Fixer integration for automatic PSR-12 compliance
 
 ## Quick Start
 
 ### Installation
 ```bash
-composer require jjuanrivvera/canvas-lms-kit:^1.5.1
+composer require jjuanrivvera/canvas-lms-kit:^1.5.3
 ```
 
 ### Configuration
