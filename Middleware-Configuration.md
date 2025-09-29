@@ -4,11 +4,12 @@ The Canvas LMS PHP SDK includes a powerful middleware system that provides autom
 
 ## Overview
 
-The SDK includes three built-in middleware components that work together to ensure reliable API communication:
+The SDK includes four built-in middleware components that work together to ensure reliable API communication:
 
 1. **RetryMiddleware** - Automatically retries failed requests with exponential backoff
 2. **RateLimitMiddleware** - Handles Canvas API rate limits using a leaky bucket algorithm
 3. **LoggingMiddleware** - Logs requests and responses for debugging
+4. **CacheMiddleware** - Caches API responses to reduce load (must be explicitly enabled)
 
 ## Default Behavior (Zero Configuration)
 
@@ -156,6 +157,58 @@ Provides comprehensive request/response logging:
 - Truncates large request/response bodies
 - Redacts authorization headers
 - Safe error message formatting
+
+### Cache Middleware
+
+The CacheMiddleware provides PSR-6/PSR-16 compliant caching for GET requests. It is **not enabled by default** and must be configured explicitly.
+
+```php
+use CanvasLMS\Cache\Adapters\InMemoryAdapter;
+use CanvasLMS\Cache\Adapters\FileSystemAdapter;
+use CanvasLMS\Cache\Adapters\APCuAdapter;
+
+Config::setMiddleware([
+    'cache' => [
+        'adapter' => new FileSystemAdapter('/tmp/canvas-cache'),
+        'ttl' => 3600,  // Default TTL in seconds
+    ]
+]);
+```
+
+#### Available Adapters
+
+1. **InMemoryAdapter** - Caches within the current request only
+   ```php
+   'adapter' => new InMemoryAdapter()
+   ```
+
+2. **FileSystemAdapter** - Persists cache to disk
+   ```php
+   'adapter' => new FileSystemAdapter('/path/to/cache')
+   ```
+
+3. **APCuAdapter** - Uses shared memory (requires APCu extension)
+   ```php
+   'adapter' => new APCuAdapter()
+   ```
+
+#### TTL Strategy
+
+The SDK applies intelligent TTL based on resource type:
+- **Static resources** (accounts, roles, terms): 3600 seconds (1 hour)
+- **Semi-static resources** (users, enrollments, sections): 900 seconds (15 minutes)
+- **Dynamic resources** (assignments, modules, pages): 300 seconds (5 minutes)
+- **Real-time resources** (grades, submissions, quiz submissions): 60 seconds or no cache
+
+#### Per-Request Cache Control
+
+```php
+// Override TTL for specific request
+$courses = Course::get(['cache_ttl' => 7200]); // 2 hour cache
+
+// Disable cache for specific request
+$grades = Grade::get(['cache' => false]); // Skip cache
+```
 
 ## Common Configuration Patterns
 
