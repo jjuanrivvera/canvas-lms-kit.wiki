@@ -28,7 +28,7 @@
 
 ### Installation
 ```bash
-composer require jjuanrivvera/canvas-lms-kit:^1.5.3
+composer require jjuanrivvera/canvas-lms-kit:^1.6.1
 ```
 
 ### Configuration
